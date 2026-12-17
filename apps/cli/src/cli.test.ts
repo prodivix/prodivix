@@ -14,7 +14,9 @@ import type {
   WebEvalReport,
 } from '@prodivix/web-eval';
 import {
+  PRODIVIX_EVAL_COMMENT_MARKER,
   createProgram,
+  formatEvalMarkdown,
   resolveCliLlmClient,
   resolveEvalTarget,
   resolveSafeOutputFilePath,
@@ -565,6 +567,439 @@ describe('prodivix eval command', () => {
         '0',
       ])
     ).rejects.toThrow(/--agentic-steps must be a positive integer/);
+  });
+
+  it('writes --json-out without base64 screenshots by default while keeping screenshots in HTML and --include-screenshots', async () => {
+    const dir = await makeTempDir();
+    const report = makeSampleReport({
+      screenshots: {
+        desktopCleanBase64: 'AAAA_LARGE_DESKTOP_PNG',
+        desktopSomBase64: 'BBBB_LARGE_SOM_PNG',
+      },
+      agenticUx: {
+        stepsExecuted: 1,
+        score: 90,
+        steps: [
+          {
+            step: 1,
+            goal: 'Click CTA',
+            expectedOutcome: 'Opens dialog',
+            action: { kind: 'click', markId: 'M1' },
+            executed: true,
+            domChanged: true,
+            urlChanged: false,
+            focusChanged: true,
+            consoleErrorsAdded: [],
+            significantShifts: [],
+            verdict: 'matched',
+            explanation: 'Dialog opened as expected',
+            beforeScreenshotBase64: 'STEP_BEFORE_B64',
+            afterScreenshotBase64: 'STEP_AFTER_B64',
+          },
+        ],
+        violations: [],
+      },
+    });
+
+    const renderHtmlReport = vi.fn((r: WebEvalReport) =>
+      r.screenshots.desktopCleanBase64
+        ? `<html>${r.screenshots.desktopCleanBase64}</html>`
+        : '<html>no-shot</html>'
+    );
+
+    const deps: CliDependencies = {
+      cwd: dir,
+      env: {},
+      io: { stdout: () => {}, stderr: () => {} },
+      resolveLlmConfigFromEnv: () => null,
+      evaluateWebsite: async () => report,
+      renderHtmlReport,
+    };
+
+    const program = createProgram(deps).exitOverride();
+    await program.parseAsync([
+      'node',
+      'prodivix',
+      'eval',
+      'https://example.com',
+      '--prompt',
+      'Minimal SaaS pricing page',
+      '--out',
+      'artifacts/report.html',
+      '--json-out',
+      'artifacts/report.json',
+    ]);
+
+    const html = await readFile(
+      path.join(dir, 'artifacts/report.html'),
+      'utf8'
+    );
+    expect(html).toContain('AAAA_LARGE_DESKTOP_PNG');
+
+    const jsonRaw = await readFile(
+      path.join(dir, 'artifacts/report.json'),
+      'utf8'
+    );
+    expect(jsonRaw).not.toContain('AAAA_LARGE_DESKTOP_PNG');
+    expect(jsonRaw).not.toContain('STEP_BEFORE_B64');
+    expect(jsonRaw).toContain('\n  "overallScore": 78');
+    const parsedLean = JSON.parse(jsonRaw) as WebEvalReport;
+    expect(parsedLean.screenshots).toEqual({});
+    expect(
+      parsedLean.agenticUx?.steps[0]?.beforeScreenshotBase64
+    ).toBeUndefined();
+
+    const programWithShots = createProgram(deps).exitOverride();
+    await programWithShots.parseAsync([
+      'node',
+      'prodivix',
+      'eval',
+      'https://example.com',
+      '--prompt',
+      'Minimal SaaS pricing page',
+      '--json-out',
+      'artifacts/report-full.json',
+      '--include-screenshots',
+      '--compact-json',
+    ]);
+
+    const compactRaw = await readFile(
+      path.join(dir, 'artifacts/report-full.json'),
+      'utf8'
+    );
+    expect(compactRaw.trim().includes('\n')).toBe(false);
+    const parsedFull = JSON.parse(compactRaw) as WebEvalReport;
+    expect(parsedFull.screenshots.desktopCleanBase64).toBe(
+      'AAAA_LARGE_DESKTOP_PNG'
+    );
+    expect(parsedFull.agenticUx?.steps[0]?.beforeScreenshotBase64).toBe(
+      'STEP_BEFORE_B64'
+    );
+  });
+
+  it('writes --markdown-out with sticky marker, score table, top findings, and pass/fail footer', async () => {
+    const dir = await makeTempDir();
+    const report = makeSampleReport({
+      bloat: {
+        score: 64,
+        bloatElementRatio: 0.25,
+        bloatAreaRatio: 0.18,
+        deadControlRatio: 0.333,
+        metaCopyCount: 1,
+        metaCopyAreaRatio: 0.05,
+        judgedBy: 'heuristic',
+        items: [
+          {
+            markId: 'M2',
+            selector: '.eyebrow',
+            label: 'Built with React 19 + Tailwind CSS',
+            bbox: { x: 0, y: 10, width: 400, height: 30 },
+            areaRatio: 0.05,
+            classification: 'meta-copy',
+            metaCopyKind: 'tech-stack-leakage',
+            reason: 'Exposes implementation stack to end users.',
+            suggestedAction: 'remove',
+          },
+          {
+            markId: 'M5',
+            selector: 'a[href="#"]',
+            label: 'Explore Integrations',
+            bbox: { x: 20, y: 200, width: 180, height: 40 },
+            areaRatio: 0.02,
+            classification: 'fake-or-dead',
+            reason: 'Clicking produced no DOM, URL, ARIA, or focus change.',
+            suggestedAction: 'implement',
+          },
+        ],
+      },
+      agenticUx: {
+        stepsExecuted: 2,
+        score: 75,
+        steps: [],
+        violations: [
+          {
+            step: 2,
+            goal: 'Toggle billing cycle',
+            expectedOutcome: 'Prices switch to yearly',
+            action: { kind: 'click', markId: 'M6' },
+            executed: true,
+            domChanged: false,
+            urlChanged: false,
+            focusChanged: false,
+            consoleErrorsAdded: [],
+            significantShifts: [],
+            verdict: 'violation',
+            violationKind: 'dead-control',
+            severity: 'serious',
+            explanation: 'Billing toggle did not update displayed plan prices',
+          },
+        ],
+      },
+    });
+
+    const program = createProgram({
+      cwd: dir,
+      env: {},
+      io: { stdout: () => {}, stderr: () => {} },
+      resolveLlmConfigFromEnv: () => null,
+      evaluateWebsite: async () => report,
+    }).exitOverride();
+
+    await program.parseAsync([
+      'node',
+      'prodivix',
+      'eval',
+      'https://example.com',
+      '--prompt',
+      'Minimal SaaS pricing page',
+      '--markdown-out',
+      'artifacts/pr-comment.md',
+      '--min-score',
+      '75',
+    ]);
+
+    const markdown = await readFile(
+      path.join(dir, 'artifacts/pr-comment.md'),
+      'utf8'
+    );
+    expect(markdown.startsWith(`${PRODIVIX_EVAL_COMMENT_MARKER}\n`)).toBe(true);
+    expect(markdown).toContain('## Prodivix Web Eval — Grade C (78/100)');
+    expect(markdown).toContain('| **WCAG 2.1/2.2** | 84/100 |');
+    expect(markdown).toContain('Meta-copy: 1 (5.0% area)');
+    expect(markdown).toContain('| **Layout & Expectation** | 82/100 |');
+    expect(markdown).toContain('| **Runtime Health** | 100/100 |');
+    expect(markdown).toContain('| **Agentic UX** | 75/100 |');
+    expect(markdown).toContain('[WCAG/serious]');
+    expect(markdown).toContain('[Meta-Copy/tech-stack-leakage]');
+    expect(markdown).toContain('[Dead UI]');
+    expect(markdown).toContain('[Layout/responsive]');
+    expect(markdown).toContain('[Agentic/serious/dead-control]');
+    expect(markdown).toContain('**Gate Result: PASS**');
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('caps Markdown findings at 10 bullets and renders blank-render alert in formatEvalMarkdown', () => {
+    const manyAxe = Array.from({ length: 12 }, (_, idx) => ({
+      id: `rule-${idx + 1}`,
+      impact: 'moderate' as const,
+      description: `Rule ${idx + 1} failed`,
+      helpUrl: 'https://example.com/axe',
+      nodes: [{ target: ['.el'], html: '<div />' }],
+    }));
+    const blankReport = makeSampleReport({
+      overallScore: 22,
+      grade: 'F',
+      wcag: {
+        ...makeSampleReport().wcag,
+        axeViolations: manyAxe,
+      },
+      runtime: {
+        score: 0,
+        consoleErrors: ['Failed to load /assets/app.js'],
+        pageErrors: ['TypeError: root is null'],
+        failedRequests: ['404 http://127.0.0.1/assets/app.js'],
+        brokenImages: 0,
+        visibleTextLength: 0,
+        renderedElementCount: 0,
+        blankRender: true,
+      },
+    });
+
+    const md = formatEvalMarkdown(blankReport, {
+      minScore: 80,
+      failOnBlank: true,
+    });
+    expect(md.startsWith(`${PRODIVIX_EVAL_COMMENT_MARKER}\n`)).toBe(true);
+    expect(md).toContain('> [!CAUTION]');
+    expect(md).toContain('Blank Render Detected');
+    expect(md).toContain('**Gate Result: FAIL**');
+    expect(md).toContain('Blank render detected');
+    expect(md).toContain('below minimum threshold 80/100');
+
+    const findingBullets = md
+      .split('\n')
+      .filter((line) => line.startsWith('- **['));
+    expect(findingBullets.length).toBe(10);
+    expect(md).toContain('additional finding(s)');
+  });
+
+  it('strips ANSI escape sequences from findings in formatEvalMarkdown', () => {
+    const esc = String.fromCharCode(0x1b);
+    const report = makeSampleReport({
+      bloat: {
+        ...makeSampleReport().bloat,
+        items: [
+          {
+            markId: 'M7',
+            selector: 'button.import',
+            label: 'Import',
+            bbox: { x: 0, y: 0, width: 80, height: 32 },
+            areaRatio: 0.01,
+            classification: 'fake-or-dead',
+            reason: `locator.click: Timeout 3000ms exceeded. ${esc}[2mCall log:${esc}[22m ${esc}[31mintercepted${esc}[0m`,
+            suggestedAction: 'implement',
+          },
+        ],
+      },
+    });
+
+    const md = formatEvalMarkdown(report);
+    expect(md).not.toContain(esc);
+    expect(md).toContain('Call log: intercepted');
+  });
+
+  it('fails with exit code 1 after writing HTML/JSON/Markdown when --min-score is not met and passes at threshold', async () => {
+    const dir = await makeTempDir();
+    const stderrLines: string[] = [];
+    const report = makeSampleReport({ overallScore: 78, grade: 'C' });
+
+    const deps: CliDependencies = {
+      cwd: dir,
+      env: {},
+      io: {
+        stdout: () => {},
+        stderr: (line) => stderrLines.push(line),
+      },
+      resolveLlmConfigFromEnv: () => null,
+      evaluateWebsite: async () => report,
+      renderHtmlReport: () => '<html>report</html>',
+    };
+
+    await runCli(
+      [
+        'node',
+        'prodivix',
+        'eval',
+        'https://example.com',
+        '--prompt',
+        'Pricing page',
+        '--out',
+        'fail-case/report.html',
+        '--json-out',
+        'fail-case/report.json',
+        '--markdown-out',
+        'fail-case/comment.md',
+        '--min-score',
+        '80',
+      ],
+      deps
+    );
+
+    expect(process.exitCode).toBe(1);
+    expect(stderrLines.join('\n')).toContain(
+      'Overall score 78/100 is below minimum threshold 80/100'
+    );
+    expect(
+      await readFile(path.join(dir, 'fail-case/report.html'), 'utf8')
+    ).toBe('<html>report</html>');
+    expect(
+      (
+        JSON.parse(
+          await readFile(path.join(dir, 'fail-case/report.json'), 'utf8')
+        ) as WebEvalReport
+      ).overallScore
+    ).toBe(78);
+    expect(
+      await readFile(path.join(dir, 'fail-case/comment.md'), 'utf8')
+    ).toContain('**Gate Result: FAIL**');
+
+    process.exitCode = 0;
+    stderrLines.length = 0;
+
+    await runCli(
+      [
+        'node',
+        'prodivix',
+        'eval',
+        'https://example.com',
+        '--prompt',
+        'Pricing page',
+        '--min-score',
+        '78',
+      ],
+      deps
+    );
+    expect(process.exitCode).toBe(0);
+    expect(stderrLines).toEqual([]);
+  });
+
+  it('fails with exit code 1 after writing reports when --fail-on-blank triggers and rejects invalid --min-score', async () => {
+    const dir = await makeTempDir();
+    const stderrLines: string[] = [];
+    const blankReport = makeSampleReport({
+      overallScore: 90,
+      grade: 'A',
+      runtime: {
+        score: 0,
+        consoleErrors: [],
+        pageErrors: [],
+        failedRequests: ['404 http://127.0.0.1/app.js'],
+        brokenImages: 0,
+        visibleTextLength: 0,
+        renderedElementCount: 0,
+        blankRender: true,
+      },
+    });
+
+    await runCli(
+      [
+        'node',
+        'prodivix',
+        'eval',
+        'https://example.com',
+        '--prompt',
+        'Docs app',
+        '--json-out',
+        'blank-case/report.json',
+        '--markdown-out',
+        'blank-case/comment.md',
+        '--fail-on-blank',
+      ],
+      {
+        cwd: dir,
+        env: {},
+        io: {
+          stdout: () => {},
+          stderr: (line) => stderrLines.push(line),
+        },
+        resolveLlmConfigFromEnv: () => null,
+        evaluateWebsite: async () => blankReport,
+      }
+    );
+
+    expect(process.exitCode).toBe(1);
+    expect(stderrLines.join('\n')).toContain('Blank render detected');
+    expect(
+      (
+        JSON.parse(
+          await readFile(path.join(dir, 'blank-case/report.json'), 'utf8')
+        ) as WebEvalReport
+      ).runtime.blankRender
+    ).toBe(true);
+    expect(
+      await readFile(path.join(dir, 'blank-case/comment.md'), 'utf8')
+    ).toContain('Blank Render Detected');
+
+    const evaluateWebsite = vi.fn(async () => makeSampleReport());
+    const program = createProgram({
+      env: {},
+      io: { stdout: () => {}, stderr: () => {} },
+      evaluateWebsite,
+    }).exitOverride();
+
+    await expect(
+      program.parseAsync([
+        'node',
+        'prodivix',
+        'eval',
+        'https://example.com',
+        '--prompt',
+        'Test',
+        '--min-score',
+        '105',
+      ])
+    ).rejects.toThrow(/--min-score must be a number between 0 and 100/);
+    expect(evaluateWebsite).not.toHaveBeenCalled();
   });
 });
 

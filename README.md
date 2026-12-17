@@ -82,20 +82,65 @@ Copy `.env.example` to `.env.local` and set any supported provider key (`OPENAI_
 
 ### Common Commands
 
-| Command             | Description                                                                                    |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `pnpm dev`          | Run workspace dev tasks via Turbo                                                              |
-| `pnpm dev:web`      | Start the browser studio (`apps/web`)                                                          |
-| `pnpm dev:cli`      | Run the CLI in development mode                                                                |
-| `pnpm build`        | Build all packages and apps via Turbo                                                          |
-| `pnpm lint`         | Run ESLint across the repository                                                               |
-| `pnpm typecheck`    | Run TypeScript checks across workspaces                                                        |
-| `pnpm test`         | Run all unit and Playwright integration tests                                                  |
-| `pnpm format`       | Format code and docs with Prettier                                                             |
-| `pnpm cli --help`   | Run the built Prodivix CLI (`eval`, `lift`, `generate`, `mcp`)                                 |
-| `pnpm eval --help`  | Run the website evaluator (`--agentic`, `--rubric-dir`, `--chromium-path`, `--heuristic-only`) |
-| `pnpm cli mcp`      | Start the stdio MCP server for external coding agents                                          |
-| `pnpm storybook:ui` | Launch `@prodivix/ui` Storybook                                                                |
+| Command             | Description                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`          | Run workspace dev tasks via Turbo                                                                                                                      |
+| `pnpm dev:web`      | Start the browser studio (`apps/web`)                                                                                                                  |
+| `pnpm dev:cli`      | Run the CLI in development mode                                                                                                                        |
+| `pnpm build`        | Build all packages and apps via Turbo                                                                                                                  |
+| `pnpm lint`         | Run ESLint across the repository                                                                                                                       |
+| `pnpm typecheck`    | Run TypeScript checks across workspaces                                                                                                                |
+| `pnpm test`         | Run all unit and Playwright integration tests                                                                                                          |
+| `pnpm format`       | Format code and docs with Prettier                                                                                                                     |
+| `pnpm cli --help`   | Run the built Prodivix CLI (`eval`, `lift`, `generate`, `mcp`)                                                                                         |
+| `pnpm eval --help`  | Run the website evaluator (`--out`, `--json-out`, `--markdown-out`, `--min-score`, `--fail-on-blank`, `--agentic`, `--rubric-dir`, `--heuristic-only`) |
+| `pnpm cli mcp`      | Start the stdio MCP server for external coding agents                                                                                                  |
+| `pnpm storybook:ui` | Launch `@prodivix/ui` Storybook                                                                                                                        |
+
+### GitHub Actions & PR Quality Gate
+
+Prodivix ships a reusable composite GitHub Action at [`.github/actions/web-eval/action.yml`](.github/actions/web-eval/action.yml) and a dogfooded PR workflow at [`.github/workflows/web-eval-pr.yml`](.github/workflows/web-eval-pr.yml). On every pull request, it writes standalone HTML, lean JSON (`--json-out`), and GitHub-Flavored Markdown (`--markdown-out`) reports, appends the summary to `$GITHUB_STEP_SUMMARY`, uploads the report artifact, updates a single sticky PR comment (`<!-- prodivix-web-eval-report -->`), and enforces `--min-score` / `--fail-on-blank` gates after artifacts are published.
+
+```yaml
+name: Web Eval PR Gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write # Ready for native GitHub OIDC when auditing protected preview URLs
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: Mdr-Tutorials/prodivix
+          path: .prodivix
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: pnpm --dir .prodivix install --frozen-lockfile && pnpm --dir .prodivix --filter @prodivix/cli... build && pnpm --dir .prodivix exec playwright install --with-deps chromium
+      - uses: ./.prodivix/.github/actions/web-eval
+        env:
+          # Optional LLM secrets; omit (or run on forks) to evaluate with offline heuristic probes.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          target: ./dist # Or a deployed preview URL authenticated via OIDC
+          prompt: 'Describe the intended user-facing site experience'
+          min-score: '80'
+          fail-on-blank: 'true'
+          prodivix-path: .prodivix
+```
 
 ## Architecture & Documentation
 

@@ -61,6 +61,12 @@ export interface EvalCommandOptions {
   before?: string;
   editPrompt?: string;
   out?: string;
+  jsonOut?: string;
+  markdownOut?: string;
+  includeScreenshots?: boolean;
+  compactJson?: boolean;
+  minScore?: number | string;
+  failOnBlank?: boolean;
   json?: boolean;
   heuristicOnly?: boolean;
   agentic?: boolean;

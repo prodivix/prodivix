@@ -14,7 +14,7 @@ import type {
   McpCommandOptions,
 } from './types.js';
 
-export { executeEvalCommand } from './commands/eval.js';
+export { executeEvalCommand, stripReportScreenshots } from './commands/eval.js';
 export {
   executeGenerateCommand,
   resolveSafeOutputFilePath,
@@ -37,10 +37,16 @@ export {
   type McpToolDefinition,
 } from './mcp/server.js';
 export {
+  PRODIVIX_EVAL_COMMENT_MARKER,
+  evaluateEvalGates,
+  formatEvalMarkdown,
   formatEvalSummary,
   formatGenerateSummary,
   formatLiftSummary,
   formatPercent,
+  type EvalGateOptions,
+  type EvalGateResult,
+  type FormatEvalMarkdownOptions,
 } from './formatters.js';
 export {
   isSupportedProvider,
@@ -93,6 +99,30 @@ export const createProgram = (deps?: CliDependencies): Command => {
     .option(
       '-o, --out <report.html>',
       'Write a standalone HTML evaluation report'
+    )
+    .option(
+      '--json-out <file>',
+      'Write WebEvalReport JSON (omits base64 screenshots unless --include-screenshots is set)'
+    )
+    .option(
+      '--markdown-out <file>',
+      'Write a GitHub-Flavored Markdown summary report (sticky PR comment & Step Summary format)'
+    )
+    .option(
+      '--include-screenshots',
+      'Include base64 screenshot payloads in --json-out output'
+    )
+    .option(
+      '--compact-json',
+      'Emit single-line compact JSON for --json-out and --json'
+    )
+    .option(
+      '--min-score <0..100>',
+      'Fail with exit code 1 (after writing reports) if overallScore is below this threshold'
+    )
+    .option(
+      '--fail-on-blank',
+      'Fail with exit code 1 (after writing reports) if a blank render is detected'
     )
     .option('--json', 'Output the full WebEvalReport as JSON')
     .option(

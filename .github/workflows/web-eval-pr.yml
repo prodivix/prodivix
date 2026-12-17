@@ -1,0 +1,210 @@
+name: Web Eval PR Audit
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'apps/cli/**'
+      - 'packages/web-eval/**'
+      - 'packages/code-pir/**'
+      - 'packages/ui/**'
+      - 'packages/themes/**'
+      - '.github/actions/web-eval/**'
+      - '.github/workflows/web-eval-pr.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Optional URL or local path to audit (leave empty to audit the built Studio via vite preview)'
+        required: false
+        default: ''
+        type: string
+      prompt:
+        description: 'User intent prompt describing the audited website'
+        required: false
+        default: 'Prodivix v2 code-first AI website builder and hybrid evaluation studio with monochrome workspace, live preview, PIR inspector, and evaluation report panel'
+        type: string
+      min_score:
+        description: 'Minimum passing overall score (0-100)'
+        required: false
+        default: '75'
+        type: string
+      heuristic_only:
+        description: 'Skip LLM/VLM judges and run deterministic Playwright + heuristic probes only'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: web-eval-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-eval:
+    name: Prodivix Web Eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace
+        run: pnpm run build
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Resolve Web Eval Configuration
+        id: config
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_PROMPT: ${{ inputs.prompt }}
+          INPUT_MIN_SCORE: ${{ inputs.min_score }}
+          INPUT_HEURISTIC_ONLY: ${{ inputs.heuristic_only }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const isDispatch = process.env.EVENT_NAME === "workflow_dispatch";
+            const customTarget = isDispatch
+              ? (process.env.INPUT_TARGET ?? "").trim()
+              : "";
+            const usePreview = customTarget.length === 0;
+            const target = usePreview ? "http://127.0.0.1:4173" : customTarget;
+            const prompt =
+              (isDispatch && process.env.INPUT_PROMPT?.trim()) ||
+              "Prodivix v2 code-first AI website builder and hybrid evaluation studio with monochrome workspace, live preview, PIR inspector, and evaluation report panel";
+            const minScore =
+              (isDispatch && process.env.INPUT_MIN_SCORE?.trim()) || "75";
+            const hasLlmSecret = Boolean(
+              process.env.OPENAI_API_KEY?.trim() ||
+                process.env.ANTHROPIC_API_KEY?.trim() ||
+                process.env.GEMINI_API_KEY?.trim()
+            );
+            const requestedHeuristic =
+              isDispatch && process.env.INPUT_HEURISTIC_ONLY === "true";
+            const heuristicOnly =
+              requestedHeuristic || !hasLlmSecret ? "true" : "false";
+            const lines = [
+              `use-preview=${usePreview ? "true" : "false"}`,
+              `target=${target.replace(/[\r\n]+/g, " ")}`,
+              `prompt=${prompt.replace(/[\r\n]+/g, " ")}`,
+              `min-score=${minScore.replace(/[\r\n]+/g, " ")}`,
+              `heuristic-only=${heuristicOnly}`,
+            ];
+            fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              lines.join("\n") + "\n",
+              "utf8"
+            );
+          '
+
+      - name: Start Studio Preview Server
+        id: preview
+        if: steps.config.outputs.use-preview == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="/tmp/prodivix-web-preview.log"
+          rm -f "$LOG_FILE"
+
+          if command -v setsid >/dev/null 2>&1; then
+            setsid pnpm --filter @prodivix/web preview -- --host 127.0.0.1 --port 4173 --strictPort > "$LOG_FILE" 2>&1 < /dev/null &
+          else
+            pnpm --filter @prodivix/web preview -- --host 127.0.0.1 --port 4173 --strictPort > "$LOG_FILE" 2>&1 < /dev/null &
+          fi
+          PREVIEW_PID=$!
+          echo "pid=$PREVIEW_PID" >> "$GITHUB_OUTPUT"
+
+          export PREVIEW_PID LOG_FILE
+          node -e '
+            const fs = require("node:fs");
+            const pid = Number(process.env.PREVIEW_PID);
+            const logFile = process.env.LOG_FILE;
+            const deadline = Date.now() + 30_000;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+            (async () => {
+              while (Date.now() < deadline) {
+                try {
+                  process.kill(pid, 0);
+                } catch {
+                  console.error("::error::Studio preview server exited before becoming ready.");
+                  if (fs.existsSync(logFile)) {
+                    console.error(fs.readFileSync(logFile, "utf8"));
+                  }
+                  process.exit(1);
+                }
+                try {
+                  const res = await fetch("http://127.0.0.1:4173/api/status");
+                  if (res.status === 200) {
+                    console.log("Studio preview server ready at http://127.0.0.1:4173 (/api/status -> 200).");
+                    process.exit(0);
+                  }
+                } catch {
+                  // Server still starting up.
+                }
+                await sleep(500);
+              }
+              console.error("::error::Timed out waiting for Studio preview server at http://127.0.0.1:4173/api/status.");
+              if (fs.existsSync(logFile)) {
+                console.error(fs.readFileSync(logFile, "utf8"));
+              }
+              process.exit(1);
+            })();
+          '
+
+      - name: Run Prodivix Web Eval
+        id: web-eval
+        uses: ./.github/actions/web-eval
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          target: ${{ steps.config.outputs.target }}
+          prompt: ${{ steps.config.outputs.prompt }}
+          heuristic-only: ${{ steps.config.outputs.heuristic-only }}
+          min-score: ${{ steps.config.outputs.min-score }}
+          fail-on-blank: 'true'
+          comment-pr: 'true'
+          upload-report: 'true'
+          prodivix-path: '.'
+
+      - name: Stop Studio Preview Server
+        if: always() && steps.preview.outputs.pid != ''
+        shell: bash
+        env:
+          PREVIEW_PID: ${{ steps.preview.outputs.pid }}
+        run: |
+          set +e
+          kill -TERM -- "-$PREVIEW_PID" 2>/dev/null || kill -TERM "$PREVIEW_PID" 2>/dev/null || true
+          for _ in $(seq 1 10); do
+            if ! kill -0 "$PREVIEW_PID" 2>/dev/null; then
+              exit 0
+            fi
+            sleep 0.5
+          done
+          kill -KILL -- "-$PREVIEW_PID" 2>/dev/null || kill -KILL "$PREVIEW_PID" 2>/dev/null || true

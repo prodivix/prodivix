@@ -1,0 +1,355 @@
+name: Prodivix Web Eval
+description: >-
+  Evaluate a URL, HTML/TSX file, or static build directory with Prodivix
+  (WCAG 2.1/2.2, AI Slop & Meta-Copy leakage, Layout Expectation & Edit
+  Locality, Runtime Health, and optional Agentic UX Walkthrough).
+
+inputs:
+  target:
+    description: 'URL, HTML/TSX file, or static build directory to evaluate'
+    required: true
+  prompt:
+    description: 'Original user intent prompt describing the website'
+    required: true
+  before-target:
+    description: 'Optional pre-edit URL, file, or directory for Edit Locality diff'
+    required: false
+    default: ''
+  edit-prompt:
+    description: 'Optional edit instruction between before-target and target'
+    required: false
+    default: ''
+  rubric-dir:
+    description: 'Optional directory containing Markdown UX rubric files'
+    required: false
+    default: ''
+  agentic:
+    description: 'Run Expect->Act->Observe->Judge agentic UX walkthrough (true/false)'
+    required: false
+    default: 'false'
+  agentic-steps:
+    description: 'Maximum interaction steps when agentic is true'
+    required: false
+    default: '5'
+  heuristic-only:
+    description: 'Skip LLM/VLM judges and run deterministic probes only (true/false)'
+    required: false
+    default: 'false'
+  min-score:
+    description: 'Minimum passing overall score (0-100); 0 disables score gating'
+    required: false
+    default: '0'
+  fail-on-blank:
+    description: 'Fail the action if a blank/unmounted render is detected (true/false)'
+    required: false
+    default: 'true'
+  comment-pr:
+    description: 'Post or update a sticky PR comment on pull_request events (true/false)'
+    required: false
+    default: 'true'
+  upload-report:
+    description: 'Upload report-dir as a GitHub Actions artifact (true/false)'
+    required: false
+    default: 'true'
+  report-dir:
+    description: 'Output directory for report.html, report.json, and pr-comment.md'
+    required: false
+    default: 'prodivix-eval-report'
+  artifact-name:
+    description: 'Artifact name used by actions/upload-artifact'
+    required: false
+    default: 'prodivix-web-eval-report'
+  provider:
+    description: 'Optional LLM provider override (openai | anthropic | gemini | openai-compatible | mock)'
+    required: false
+    default: ''
+  model:
+    description: 'Optional LLM model override'
+    required: false
+    default: ''
+  prodivix-path:
+    description: 'Path to the built Prodivix workspace containing apps/cli/bin/prodivix.js'
+    required: false
+    default: '.'
+
+outputs:
+  overall-score:
+    description: 'Overall website evaluation score (0-100)'
+    value: ${{ steps.eval.outputs.overall-score }}
+  grade:
+    description: 'Letter grade (A-F)'
+    value: ${{ steps.eval.outputs.grade }}
+  wcag-score:
+    description: 'WCAG 2.1/2.2 accessibility score (0-100)'
+    value: ${{ steps.eval.outputs.wcag-score }}
+  bloat-score:
+    description: 'Anti-bloat / AI slop score (0-100)'
+    value: ${{ steps.eval.outputs.bloat-score }}
+  meta-copy-count:
+    description: 'Number of detected meta-copy leakage items'
+    value: ${{ steps.eval.outputs.meta-copy-count }}
+  layout-score:
+    description: 'Layout expectation & edit locality score (0-100)'
+    value: ${{ steps.eval.outputs.layout-score }}
+  runtime-score:
+    description: 'Runtime health score (0-100)'
+    value: ${{ steps.eval.outputs.runtime-score }}
+  blank-render:
+    description: 'Whether a blank/unmounted render was detected (true/false)'
+    value: ${{ steps.eval.outputs.blank-render }}
+  report-html:
+    description: 'Path to the generated standalone HTML report'
+    value: ${{ steps.eval.outputs.report-html }}
+  report-json:
+    description: 'Path to the generated lean WebEvalReport JSON file'
+    value: ${{ steps.eval.outputs.report-json }}
+  report-markdown:
+    description: 'Path to the generated GitHub-Flavored Markdown summary file'
+    value: ${{ steps.eval.outputs.report-markdown }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run Prodivix Web Eval
+      id: eval
+      shell: bash
+      env:
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_PROMPT: ${{ inputs.prompt }}
+        INPUT_BEFORE_TARGET: ${{ inputs.before-target }}
+        INPUT_EDIT_PROMPT: ${{ inputs.edit-prompt }}
+        INPUT_RUBRIC_DIR: ${{ inputs.rubric-dir }}
+        INPUT_AGENTIC: ${{ inputs.agentic }}
+        INPUT_AGENTIC_STEPS: ${{ inputs.agentic-steps }}
+        INPUT_HEURISTIC_ONLY: ${{ inputs.heuristic-only }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_FAIL_ON_BLANK: ${{ inputs.fail-on-blank }}
+        INPUT_REPORT_DIR: ${{ inputs.report-dir }}
+        INPUT_PROVIDER: ${{ inputs.provider }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_PRODIVIX_PATH: ${{ inputs.prodivix-path }}
+      run: |
+        set -euo pipefail
+
+        REPORT_DIR="${INPUT_REPORT_DIR:-prodivix-eval-report}"
+        mkdir -p "$REPORT_DIR"
+
+        REPORT_HTML="$REPORT_DIR/report.html"
+        REPORT_JSON="$REPORT_DIR/report.json"
+        REPORT_MD="$REPORT_DIR/pr-comment.md"
+        rm -f "$REPORT_HTML" "$REPORT_JSON" "$REPORT_MD"
+        CLI_BIN="${INPUT_PRODIVIX_PATH:-.}/apps/cli/bin/prodivix.js"
+
+        if [ ! -f "$CLI_BIN" ]; then
+          echo "::error::Prodivix CLI binary not found at '$CLI_BIN'. Build @prodivix/cli or set prodivix-path."
+          exit 1
+        fi
+
+        MIN_SCORE="${INPUT_MIN_SCORE:-0}"
+
+        args=(
+          "$CLI_BIN"
+          eval
+          "$INPUT_TARGET"
+          --prompt "$INPUT_PROMPT"
+          --out "$REPORT_HTML"
+          --json-out "$REPORT_JSON"
+          --markdown-out "$REPORT_MD"
+          --min-score "$MIN_SCORE"
+        )
+
+        if [ -n "$INPUT_BEFORE_TARGET" ]; then
+          args+=(--before "$INPUT_BEFORE_TARGET")
+        fi
+        if [ -n "$INPUT_EDIT_PROMPT" ]; then
+          args+=(--edit-prompt "$INPUT_EDIT_PROMPT")
+        fi
+        if [ -n "$INPUT_RUBRIC_DIR" ]; then
+          args+=(--rubric-dir "$INPUT_RUBRIC_DIR")
+        fi
+        if [ "$INPUT_HEURISTIC_ONLY" = "true" ]; then
+          args+=(--heuristic-only)
+        fi
+        if [ "$INPUT_AGENTIC" = "true" ]; then
+          args+=(--agentic)
+          if [ -n "$INPUT_AGENTIC_STEPS" ]; then
+            args+=(--agentic-steps "$INPUT_AGENTIC_STEPS")
+          fi
+        fi
+        if [ "$INPUT_FAIL_ON_BLANK" = "true" ]; then
+          args+=(--fail-on-blank)
+        fi
+        if [ -n "$INPUT_PROVIDER" ]; then
+          args+=(--provider "$INPUT_PROVIDER")
+        fi
+        if [ -n "$INPUT_MODEL" ]; then
+          args+=(--model "$INPUT_MODEL")
+        fi
+
+        set +e
+        node "${args[@]}"
+        EVAL_EXIT=$?
+        set -e
+
+        # Fail immediately if evaluation aborted before writing report.json.
+        if [ ! -f "$REPORT_JSON" ]; then
+          exit "${EVAL_EXIT:-1}"
+        fi
+
+        if [ -f "$REPORT_MD" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            cat "$REPORT_MD"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        export REPORT_HTML REPORT_JSON REPORT_MD EVAL_EXIT
+        node -e '
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const reportPath = process.env.REPORT_JSON;
+          const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+          const metaCopyCount =
+            typeof report.bloat?.metaCopyCount === "number"
+              ? report.bloat.metaCopyCount
+              : Array.isArray(report.bloat?.items)
+                ? report.bloat.items.filter((i) => i.classification === "meta-copy").length
+                : 0;
+          const pairs = {
+            "overall-score": String(report.overallScore ?? 0),
+            "grade": String(report.grade ?? "F"),
+            "wcag-score": String(report.wcag?.score ?? 0),
+            "bloat-score": String(report.bloat?.score ?? 0),
+            "meta-copy-count": String(metaCopyCount),
+            "layout-score": String(report.layout?.score ?? 0),
+            "runtime-score": String(report.runtime?.score ?? 0),
+            "blank-render": String(Boolean(report.runtime?.blankRender)),
+            "report-html": path.resolve(process.env.REPORT_HTML),
+            "report-json": path.resolve(reportPath),
+            "report-markdown": path.resolve(process.env.REPORT_MD),
+            "eval-exit-code": String(process.env.EVAL_EXIT ?? "0"),
+          };
+          const outFile = process.env.GITHUB_OUTPUT;
+          const lines = Object.entries(pairs).map(
+            ([k, v]) => `${k}=${v.replace(/[\r\n]+/g, " ")}`
+          );
+          fs.appendFileSync(outFile, lines.join("\n") + "\n", "utf8");
+        '
+
+    - name: Upload Web Eval Report Artifact
+      if: inputs.upload-report == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.report-dir }}
+        if-no-files-found: warn
+
+    - name: Post or Update Sticky PR Comment
+      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      env:
+        REPORT_MD: ${{ steps.eval.outputs.report-markdown }}
+        UPLOAD_REPORT: ${{ inputs.upload-report }}
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      with:
+        script: |
+          const fs = require('node:fs');
+          const marker = '<!-- prodivix-web-eval-report -->';
+          const reportPath = process.env.REPORT_MD;
+          const issueNumber = context.payload.pull_request?.number;
+
+          if (!issueNumber || !reportPath || !fs.existsSync(reportPath)) {
+            core.info('Skipping sticky PR comment: pull request number or markdown summary unavailable.');
+            return;
+          }
+
+          const markdown = fs.readFileSync(reportPath, 'utf8').trim();
+          const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+          const artifactNote =
+            process.env.UPLOAD_REPORT === 'true'
+              ? `\n\n_Standalone HTML & JSON reports uploaded as artifact \`${process.env.ARTIFACT_NAME}\` in [this workflow run](${runUrl})._`
+              : '';
+          const body = `${markdown}${artifactNote}\n`;
+
+          try {
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                per_page: 100,
+              }
+            );
+            const existing = comments.find(
+              (comment) =>
+                typeof comment.body === 'string' &&
+                comment.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+              core.info(`Updated sticky Prodivix Web Eval comment #${existing.id}.`);
+            } else {
+              const created = await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body,
+              });
+              core.info(`Created sticky Prodivix Web Eval comment #${created.data.id}.`);
+            }
+          } catch (error) {
+            const status = error && typeof error === 'object' ? error.status : undefined;
+            if (status === 403 || status === 404) {
+              core.info(
+                `Skipping sticky PR comment (HTTP ${status}): GITHUB_TOKEN lacks pull-requests:write permission (for example, on a fork PR).`
+              );
+              return;
+            }
+            throw error;
+          }
+
+    - name: Enforce Web Eval Quality Gates
+      shell: bash
+      env:
+        OVERALL_SCORE: ${{ steps.eval.outputs.overall-score }}
+        MIN_SCORE: ${{ inputs.min-score }}
+        BLANK_RENDER: ${{ steps.eval.outputs.blank-render }}
+        FAIL_ON_BLANK: ${{ inputs.fail-on-blank }}
+        EVAL_EXIT_CODE: ${{ steps.eval.outputs.eval-exit-code }}
+      run: |
+        set -euo pipefail
+        node -e '
+          const overall = Number(process.env.OVERALL_SCORE ?? "0");
+          const minScore = Number(process.env.MIN_SCORE || "0");
+          const blankRender = process.env.BLANK_RENDER === "true";
+          const failOnBlank = process.env.FAIL_ON_BLANK === "true";
+          const evalExitCode = Number(process.env.EVAL_EXIT_CODE ?? "0");
+
+          const failures = [];
+          if (failOnBlank && blankRender) {
+            failures.push("Blank render detected (0 visible UI elements).");
+          }
+          if (Number.isFinite(minScore) && minScore > 0 && overall < minScore) {
+            failures.push(
+              `Overall score ${overall}/100 is below minimum threshold ${minScore}/100.`
+            );
+          }
+          if (failures.length === 0 && evalExitCode !== 0) {
+            failures.push(`prodivix eval exited with status ${evalExitCode}.`);
+          }
+          if (failures.length > 0) {
+            for (const msg of failures) {
+              console.error(`::error::Prodivix Web Eval gate failed: ${msg}`);
+            }
+            process.exit(1);
+          }
+          console.log(
+            `Prodivix Web Eval gate passed (overall=${overall}/100, minScore=${minScore}, blankRender=${blankRender}).`
+          );
+        '

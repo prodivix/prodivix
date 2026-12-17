@@ -82,20 +82,65 @@ pnpm exec playwright install chromium
 
 ### 常用命令
 
-| 命令                | 说明                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `pnpm dev`          | 通过 Turbo 启动开发任务                                                                          |
-| `pnpm dev:web`      | 启动浏览器工作室（`apps/web`）                                                                   |
-| `pnpm dev:cli`      | 以开发模式运行 CLI                                                                               |
-| `pnpm build`        | 通过 Turbo 构建全部包与应用                                                                      |
-| `pnpm lint`         | 运行全仓库 ESLint 检查                                                                           |
-| `pnpm typecheck`    | 运行全仓库 TypeScript 类型检查                                                                   |
-| `pnpm test`         | 运行全部单元测试与 Playwright 集成测试                                                           |
-| `pnpm format`       | 使用 Prettier 格式化代码与文档                                                                   |
-| `pnpm cli --help`   | 运行构建后的 Prodivix CLI（`eval`、`lift`、`generate`、`mcp`）                                   |
-| `pnpm eval --help`  | 通过 CLI 运行网站评估（支持 `--agentic`、`--rubric-dir`、`--chromium-path`、`--heuristic-only`） |
-| `pnpm cli mcp`      | 启动标准 stdio MCP 服务供外部编码 Agent 调用                                                     |
-| `pnpm storybook:ui` | 启动 `@prodivix/ui` Storybook                                                                    |
+| 命令                | 说明                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`          | 通过 Turbo 启动开发任务                                                                                                                                  |
+| `pnpm dev:web`      | 启动浏览器工作室（`apps/web`）                                                                                                                           |
+| `pnpm dev:cli`      | 以开发模式运行 CLI                                                                                                                                       |
+| `pnpm build`        | 通过 Turbo 构建全部包与应用                                                                                                                              |
+| `pnpm lint`         | 运行全仓库 ESLint 检查                                                                                                                                   |
+| `pnpm typecheck`    | 运行全仓库 TypeScript 类型检查                                                                                                                           |
+| `pnpm test`         | 运行全部单元测试与 Playwright 集成测试                                                                                                                   |
+| `pnpm format`       | 使用 Prettier 格式化代码与文档                                                                                                                           |
+| `pnpm cli --help`   | 运行构建后的 Prodivix CLI（`eval`、`lift`、`generate`、`mcp`）                                                                                           |
+| `pnpm eval --help`  | 通过 CLI 运行网站评估（支持 `--out`、`--json-out`、`--markdown-out`、`--min-score`、`--fail-on-blank`、`--agentic`、`--rubric-dir`、`--heuristic-only`） |
+| `pnpm cli mcp`      | 启动标准 stdio MCP 服务供外部编码 Agent 调用                                                                                                             |
+| `pnpm storybook:ui` | 启动 `@prodivix/ui` Storybook                                                                                                                            |
+
+### GitHub Actions 与 PR 质量门禁
+
+Prodivix 内置了可复用的组合 GitHub Action（[`.github/actions/web-eval/action.yml`](.github/actions/web-eval/action.yml)）与仓库自测 PR 工作流（[`.github/workflows/web-eval-pr.yml`](.github/workflows/web-eval-pr.yml)）。在 PR 中会自动生成单文件 HTML、精简 JSON（`--json-out`）与 GitHub 风格 Markdown（`--markdown-out`）报告，写入 `$GITHUB_STEP_SUMMARY`、上传报告产物、维护单条固定 PR 评论（`<!-- prodivix-web-eval-report -->`），并在产物发布后再执行 `--min-score` 与 `--fail-on-blank` 质量门禁。
+
+```yaml
+name: Web Eval PR Gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write # 支持原生 GitHub OIDC，便于访问受保护的预览环境 URL（无需长期云凭据）
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: Mdr-Tutorials/prodivix
+          path: .prodivix
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: pnpm --dir .prodivix install --frozen-lockfile && pnpm --dir .prodivix --filter @prodivix/cli... build && pnpm --dir .prodivix exec playwright install --with-deps chromium
+      - uses: ./.prodivix/.github/actions/web-eval
+        env:
+          # 可选 LLM 密钥；未配置或来自 Fork PR 时自动降级为离线 Playwright + 启发式评估。
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          target: ./dist # 或通过 OIDC 访问的预览部署 URL
+          prompt: '描述预期面向终端用户的网站体验'
+          min-score: '80'
+          fail-on-blank: 'true'
+          prodivix-path: .prodivix
+```
 
 ## 架构与文档
 
