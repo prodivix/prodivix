@@ -3,7 +3,6 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 const externalPackages = [
-  '@prodivix/router',
   '@prodivix/shared',
   '@prodivix/themes',
   // Every Radix primitive that reaches dist must be external. Radix layer

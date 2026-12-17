@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022", "DOM"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "composite": true,
     "declaration": true,
     "declarationMap": true,
@@ -9,8 +9,6 @@
     "outDir": "./dist",
     "noEmit": false,
     "paths": {
-      "@prodivix/assets": ["../assets/src"],
-      "@prodivix/diagnostics": ["../diagnostics/src"],
       "@prodivix/shared": ["../shared/src"],
       "@prodivix/shared/*": ["../shared/src/*"]
     }
@@ -18,12 +16,6 @@
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "src/**/*.test.ts"],
   "references": [
-    {
-      "path": "../assets"
-    },
-    {
-      "path": "../diagnostics"
-    },
     {
       "path": "../shared"
     }

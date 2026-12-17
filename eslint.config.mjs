@@ -17,9 +17,6 @@ export default defineConfig([
     '**/build/**',
     '**/coverage/**',
     '**/.turbo/**',
-    '**/.vitepress/cache/**',
-    '**/.vitepress/.temp/**',
-    '**/.vitepress/dist/**',
     '**/storybook-static/**',
     '**/out/**',
     '**/test-results/**',
@@ -30,8 +27,6 @@ export default defineConfig([
     'packages/*/lib/**',
     'packages/*/esm/**',
     'packages/*/cjs/**',
-    'packages/golden-conformance/.golden-*/**',
-    'apps/backend/**',
     'apps/web/packages/**',
     'apps/web/public/**',
   ]),
@@ -75,20 +70,15 @@ export default defineConfig([
   },
   {
     // Locale-dependent ordering and case mapping must never decide bytes that
-    // are digested, persisted or compared across processes — the host ICU
-    // locale differs between a browser, a Node runner and the Go backend
-    // (G2-GAP-04). `@prodivix/shared/canonical` owns the locale-independent
-    // primitives; see AGENTS.md coding rule 4. The restriction covers every
-    // package by default so a newly created package is inside the fence from
-    // its first line; presentation surfaces below opt out explicitly, because
-    // locale collation is CORRECT for user-facing display lists.
+    // are digested, persisted, or compared across processes — the host ICU
+    // locale differs between browsers and Node runners. `@prodivix/shared/canonical`
+    // owns the locale-independent primitives; see AGENTS.md. Presentation
+    // surfaces below opt out explicitly because locale collation is appropriate
+    // for user-facing display lists.
     files: ['packages/**/*.{ts,tsx,mts,cts}', 'apps/**/*.{ts,tsx,mts,cts}'],
     ignores: [
       'apps/web/**',
-      'apps/docs/**',
-      'apps/vscode/**',
       'packages/ui/**',
-      'packages/i18n/**',
       '**/*.test.*',
       '**/__tests__/**',
     ],

@@ -15,11 +15,7 @@ lerna-debug.log*
 .env.*
 !.env.example
 !*.env.example
-deploy/.env
-deploy/.env.local
-deploy/backend.env
 apps/web/.env
-apps/backend/.env
 
 # Build outputs and caches
 dist/
@@ -27,8 +23,6 @@ dist-ssr/
 out/
 build/
 .cache/
-.next/
-.nuxt/
 .turbo/
 *.tsbuildinfo
 *.local
@@ -39,25 +33,12 @@ coverage/
 .nyc_output/
 test-results/
 playwright-report/
-packages/golden-conformance/.golden-*/
 
 # App-specific outputs
 apps/web/public/build/
-apps/web/.next/
 apps/web/dist/
 apps/web/build/
 apps/web/packages/
-apps/backend/dist/
-apps/backend/build/
-apps/backend/data/
-apps/backend/tmp/
-apps/docs/.vitepress/cache/
-apps/docs/.vitepress/dist/
-apps/docs/.vitepress/.temp/
-apps/docs/.docusaurus/
-apps/docs/dist/
-apps/docs/build/
-.pages/
 
 # Package outputs
 packages/*/dist/

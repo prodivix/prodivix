@@ -1,70 +1,63 @@
 # Prodivix
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.0--alpha-orange.svg)
+![Version](https://img.shields.io/badge/version-0.2.0--alpha-orange.svg)
 
 语言：[English](README.md) | 简体中文
 
-Prodivix 是一个开源的、运行在浏览器中的现代前端可视化开发环境。它围绕 Canonical Workspace VFS，把蓝图编辑、节点图逻辑、动画作者态、代码作者态、Workspace 持久化、诊断、预览和生产导出组织到同一套工程体系中。
+Prodivix v2 是一个开源的**代码优先（code-first）AI 网站构建与混合评估工作室**。它将直接的 React/TSX + Tailwind 与 HTML 代码生成、渐进式无损 Code → PIR 可视化检查与精确源码修补，以及面向 AI 网站真实失效模式的 Playwright + VLM 混合评估引擎整合到一个精简架构中。
 
-**Canonical Workspace VFS 是唯一的作者态真相源**。PIR 负责规范化 UI 文档；NodeGraph 与 Animation 使用各自的 Workspace 文档类型，路由清单、代码文档、资源和配置同样是一等记录。`CodeReference` 负责把领域文档连接到代码，而不是把源码吞进一个巨型 JSON。
+> **查找 Prodivix v1？** 2026 年夏季的 v1 版本（G0–G4 Canonical Workspace VFS、Go 后端、NodeGraph/Animation 编辑器与插件平台）已完整归档于分支与标签 [`archive/v1-summer-2026`](../../tree/archive/v1-summer-2026)。
 
-Prodivix 仍处于快速演进的 alpha 阶段。当前阶段状态只在 [`specs/roadmap/current-status.md`](specs/roadmap/current-status.md) 维护，README 不复制可能漂移的状态判断。
+## 为什么是 Prodivix v2？
 
-## 项目目标
+现代 AI 模型非常擅长编写标准的 React/TSX、Tailwind CSS 与 HTML，但在封闭的专有 JSON schema 或层层前置审批流程中反而处处受限。同时，AI 生成的网站在真实场景中反复暴露出三类顽疾：无障碍缺陷、未经请求的冗余元素与“AI Slop”（虚假用户评价、点不动的 `href="#"` 控件、装饰性 AI 徽章），以及做一处局部修改时引发的非预期全局布局偏移。
 
-Prodivix 围绕以下长期约束构建：
+Prodivix v2 用三个清晰、解耦的核心层解决这些问题：
 
-- **唯一的规范作者态真相**：Workspace、Route、PIR、Code、Asset 和 Config 文档统一归属 Canonical Workspace VFS，而不是编辑器私有镜像。
-- **唯一的持久化写入路径**：生产作者态修改先规划为 Domain Command 或 Transaction，经 Durable Outbox 持久化，再通过 Atomic `WorkspaceOperation` Commit 同步。
-- **低成本 PIR 演进**：整个 G1 只消费稳定、无版本号的 PIR-current 领域模型；数字 wire 升级只落在不可变 schema、generated 边界 contract、codec 和确定性 migration。
-- **可视化编辑不牺牲上限**：可视化工作流与真实代码、外部依赖、诊断、源码定位和生产导出长期共存。
-- **本地优先的恢复能力**：confirmed snapshot、pending operation、重试、冲突恢复和离线重开统一使用正式 local replica 与 Outbox 契约。
-- **以证据判定产品门槛**：在 `specs/` 中分别记录架构决策、实现状态和产品门槛状态。
+### 1. 代码优先的 AI 网站生成与快照回滚（`@prodivix/ai`）
+
+- 直接生成和修改**标准 React/TSX + Tailwind CSS 或独立 HTML**，摒弃阻塞创作流的前置强审批官僚机制。
+- 以**沙箱预览执行**与**不可变 `SnapshotHistory` 快照回滚**（即时撤销、重做与任意快照回退）作为安全边界。
+- 基于原生 `fetch` 的轻量多模态 LLM 客户端，支持 **OpenAI**、**Anthropic**、**Gemini**、**OpenAI-compatible** 接口与确定性 **Mock** 模式。
+- 保持生成与编辑提示词简洁、不堆砌脆弱的前置禁用词清单，而是由 `@prodivix/web-eval` 做事后评测，再通过 `refineWebsiteFromEval` 精准修复真实问题。
+
+### 2. 渐进式无损 Code → PIR（`@prodivix/code-pir`）
+
+- 将真实世界中的 React/TSX（hooks、TypeScript 类型、`.map()`、三元表达式、`cond && <JSX />`、自定义组件、内联 SVG）与 HTML 渐进提取为轻量语义 PIR，对任意有效代码**永不 fail-closed**。
+- 将动态表达式保留为显式 `code-island` 节点并递归提取内部 JSX 模板，同时静态识别疑似空操作处理器（`() => {}`、`console.log`、仅 `preventDefault()`）。
+- 通过 `instrumentSourceWithPirIds` 注入 `data-pir-id` 并在浏览器中用真实边界框回填（`hydratePirWithDom`）。
+- 支持**基于精确源码 span 的外科手术式补丁**（`update-text`、`update-className`、`update-prop`、`delete-node`），完整保留周边导入、hooks、注释与格式，并提供面向评估器的紧凑语义大纲（`serializePirForLlm`）。
+
+### 3. 混合浏览器 + LLM 网站评估（`@prodivix/web-eval`）
+
+通过 Playwright 驱动真实 Chromium 探针（支持 URL、独立 HTML、静态目录以及 `esbuild` 即时打包的 React/TSX），结合多模态 VLM 裁决与 **100% 离线确定性启发式降级**，量化评估三大维度：
+
+- **WCAG 2.1 / 2.2 无障碍**：本地离线注入 `axe-core` + 真实 `Tab` 键盘遍历（焦点可见率、焦点陷阱、标题层级跳级、`<24×24px` 触控目标）+ VLM 语义审查（空泛 `alt`、模糊链接文案、阅读顺序错位、图片/渐变背景对比度）。
+- **未请求元素 / AI Slop 与 Meta-Copy 泄露**：编号 **Set-of-Mark（SoM）** 截图（含 eyebrow/subtitle/footer 文案块）+ **Dead/Fake UI 点击探针** + 终端用户视角 LLM 意图对齐，将元素归类为 `required`、`necessary-support`、`unrequested-bloat`、`fake-or-dead` 与 `meta-copy`（`prompt-leakage`、`tech-stack-leakage`、`tautological-subtitle`、`self-narration`），按元素数、视口面积、死控件比例与 Meta-Copy 占比量化。
+- **布局预期、编辑局部性与 Agentic 浏览器走查（`--agentic`）**：视觉层级与桌面/移动响应式检查、点击引发的兄弟元素跳动（`interactionJumps`）、前后 bbox 卡尺差值（`dx/dy/dw/dh`）+ VLM 回归判定，以及带实时 ARIA 状态采集的 `Expect → Act → Observe → Judge` 自主交互走查。
+- **外部 UX Rubric 包与自定义浏览器路径**：通过 `--rubric-dir`（`loadRubricPack`）注入 Markdown 评估准则与反例作为 VLM 参考，通过 `--chromium-path` 指定本地 Chromium/Chrome 可执行文件。
+- **标准 Stdio MCP 服务（`prodivix mcp`）**：向外部编码 Agent 暴露 `prodivix_eval_website`、`prodivix_lift_code_to_pir`、`prodivix_patch_pir_source` 与 `prodivix_load_rubric_pack` 工具。
+- 输出单文件暗/亮单色 HTML 报告（`renderHtmlReport`），并生成可直接喂回 `@prodivix/ai` 的结构化 `repairIssues`。
 
 ## 仓库结构
 
 ```text
 .
 ├── apps/
-│   ├── web/                  # 浏览器编辑器与应用组合根
-│   ├── backend/              # Go 后端、Atomic Commit、持久化与同步 API
-│   ├── cli/                  # 命令行工具
-│   ├── vscode/               # VS Code 扩展与调试器集成
-│   ├── docs/                 # VitePress 文档站
-│   └── plugin-sandbox/       # 浏览器插件沙箱应用
+│   ├── cli/               # 命令行入口（生成、提取 PIR、评估、定向修复）
+│   └── web/               # 浏览器工作室（实时预览、PIR 检查、评估报告、快照回滚）
 ├── packages/
-│   ├── animation/            # 动画契约、作者态辅助能力与求值
-│   ├── authoring/            # Workspace Semantic Index 内核与代码作者态契约
-│   ├── code-language/        # revision-bound 语言能力与 Shader 编译能力
-│   ├── diagnostics/          # 诊断契约、目录与集合
-│   ├── golden-conformance/   # Living Golden App 与 G0 conformance gate
-│   ├── nodegraph/            # NodeGraph 模型、校验与执行内核
-│   ├── pir/                  # PIR 规范化、图、materialization 与校验
-│   ├── pir-react-renderer/   # 框架无关 PIR 的 React 投影
-│   ├── router/               # 路由契约、匹配、组合与校验
-│   ├── runtime-core/         # transport-neutral 执行契约与 registry
-│   ├── runtime-browser/      # 浏览器 runtime adapter 与动画投影
-│   ├── workspace/            # Canonical Workspace VFS、命令、History 与投影
-│   ├── workspace-sync/       # Atomic Commit 规划、Outbox、冲突与恢复
-│   ├── prodivix-compiler/    # 生产导出与代码生成
-│   ├── ai/                   # 共享 AI provider 与 runtime 基础
-│   ├── i18n/                 # 国际化资源
-│   ├── shared/               # 仍需跨领域共享的基础原语
-│   ├── tokens/               # DTCG Format/Resolver current model、codec 与 Semantic Provider
-│   ├── themes/               # 产品主题清单与 CSS 变量投影
-│   ├── ui/                   # 共享 UI 组件
-│   ├── vscode-debugger/      # 面向 VS Code 的 PIR debug adapter
-│   └── plugin-*/             # 插件契约、Host、工具与官方 adapter
-├── scripts/                  # 仓库自动化与验证入口
-├── specs/                    # 决策、契约、路线图与实施计划
-├── tests/                    # 仓库级测试与 E2E
+│   ├── shared/            # 零运行依赖的规范化与安全原语、共享组件类型
+│   ├── themes/            # 单色产品主题清单与 CSS 变量投影
+│   ├── ui/                # 共享 React UI 组件库（SCSS）
+│   ├── code-pir/          # 渐进式无损 Code -> PIR 提取器、源码修补与序列化
+│   ├── ai/                # 多模态 LLM 客户端、网站生成/编辑/修复 Agent 与快照历史
+│   └── web-eval/          # 混合 Playwright + VLM 网站评估器与 HTML 报告渲染器
+├── docs/
+│   └── architecture.md    # 详细 v2 架构图、子系统设计与包职责边界
 └── package.json
 ```
-
-## 当前状态
-
-当前阶段状态的唯一来源是 [`specs/roadmap/current-status.md`](specs/roadmap/current-status.md)。Global Phase 定义与退出 Gate 位于 [`specs/roadmap/global-phases.md`](specs/roadmap/global-phases.md)，G0/G1 可重复证据位于相邻 evidence 文档。本 README 不再复制状态表。
 
 ## 快速开始
 
@@ -72,9 +65,7 @@ Prodivix 围绕以下长期约束构建：
 
 - Node.js 22 或更新版本
 - pnpm 11.9.0（建议使用 Corepack）
-- Go 1.24 或更新版本
 - Git
-- PostgreSQL，用于需要后端 Workspace 的开发流程
 
 ### 安装
 
@@ -82,125 +73,36 @@ Prodivix 围绕以下长期约束构建：
 git clone https://github.com/Mdr-Tutorials/prodivix.git
 cd prodivix
 pnpm install
+pnpm exec playwright install chromium
 ```
 
-### 本地运行
+### 可选 LLM 配置
 
-日常开发建议在两个终端分别启动后端和 Web 编辑器：
+将 `.env.example` 复制为 `.env.local` 并配置任意支持的 Provider Key（`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GEMINI_API_KEY` 或 `PRODIVIX_LLM_*`）。未配置 API Key 时，`@prodivix/web-eval` 会自动离线运行完整的 Playwright 浏览器探针与确定性启发式评估。
 
-```bash
-pnpm dev:backend
-pnpm dev:web
-```
+### 常用命令
 
-后端 Workspace、鉴权、同步和项目持久化流程需要 PostgreSQL。可在 `apps/backend` 下执行 `docker compose up -d` 启动本地数据库；后端依赖由 Go modules 管理，也可以提前执行 `go mod download` 拉取。后端专属配置见 [`apps/backend/README.md`](apps/backend/README.md)。
+| 命令                | 说明                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm dev`          | 通过 Turbo 启动开发任务                                                                          |
+| `pnpm dev:web`      | 启动浏览器工作室（`apps/web`）                                                                   |
+| `pnpm dev:cli`      | 以开发模式运行 CLI                                                                               |
+| `pnpm build`        | 通过 Turbo 构建全部包与应用                                                                      |
+| `pnpm lint`         | 运行全仓库 ESLint 检查                                                                           |
+| `pnpm typecheck`    | 运行全仓库 TypeScript 类型检查                                                                   |
+| `pnpm test`         | 运行全部单元测试与 Playwright 集成测试                                                           |
+| `pnpm format`       | 使用 Prettier 格式化代码与文档                                                                   |
+| `pnpm cli --help`   | 运行构建后的 Prodivix CLI（`eval`、`lift`、`generate`、`mcp`）                                   |
+| `pnpm eval --help`  | 通过 CLI 运行网站评估（支持 `--agentic`、`--rubric-dir`、`--chromium-path`、`--heuristic-only`） |
+| `pnpm cli mcp`      | 启动标准 stdio MCP 服务供外部编码 Agent 调用                                                     |
+| `pnpm storybook:ui` | 启动 `@prodivix/ui` Storybook                                                                    |
 
-Windows 下可运行 `scripts\start-dev.bat`，一次打开原生 PostgreSQL、Mailpit 收件箱、后端、Web 编辑器和 UI Storybook。将 `.env.example` 复制为 `.env.local` 可配置本地数据库和密码找回邮件；数据库与后端启动器会读取同一个 `BACKEND_DB_URL`。启动收件箱前，将 `mailpit.exe` 放到 `.tmp/tools/mailpit` 或设置 `PRODIVIX_MAILPIT_BIN`。开发邮件可在 `http://localhost:8025` 查看；SMTP 配置见[后端说明](apps/backend/README.md)。
+## 架构与文档
 
-常用入口：
-
-| 命令                   | 说明                      |
-| ---------------------- | ------------------------- |
-| `pnpm dev:web`         | 启动浏览器编辑器          |
-| `pnpm dev:backend`     | 启动 Go 后端              |
-| `pnpm dev:backend:hot` | 使用 Air 热重载启动后端   |
-| `pnpm dev:docs`        | 启动文档站                |
-| `pnpm dev:cli`         | 启动 CLI 开发模式         |
-| `pnpm dev:vscode`      | 启动 VS Code 扩展开发模式 |
-| `pnpm storybook:ui`    | 启动 UI 包的 Storybook    |
-
-仓库级命令：
-
-| 命令                            | 说明                                              |
-| ------------------------------- | ------------------------------------------------- |
-| `pnpm build`                    | 通过 Turbo 构建包和应用                           |
-| `pnpm lint`                     | 运行 lint 与仓库边界检查                          |
-| `pnpm test`                     | 通过 Turbo 运行仓库测试                           |
-| `pnpm test:golden`              | 运行 Living Golden App conformance suite          |
-| `pnpm run verify:g1:standalone` | 安装、类型检查、测试并构建 G1 导出项目            |
-| `pnpm run verify:g1:browser`    | 运行 G1 导出项目并验证 WebGL2/WebGPU              |
-| `pnpm run verify:g0`            | 重新运行完整的八阶段 G0 closure verification      |
-| `pnpm test:e2e:smoke`           | 运行冒烟 E2E 测试                                 |
-| `pnpm run format`               | 格式化 TypeScript、Markdown、JSON、样式和 Go 代码 |
-
-`pnpm run verify:g0` 验证非浏览器 Truth & Change Kernel；`pnpm run verify:g1:standalone` 独立验证生成项目的安装、类型检查、测试与生产构建。`pnpm run verify:g1:browser` 会重复独立生产构建，通过临时本地 origin 验证路由、表单行为，并使用真实 WebGL2 与 WebGPU device 编译最小 shader。视觉回归、无障碍、性能与后续阶段正式 `VerificationEvidence` 仍由独立 Gate 验证。
-
-## 架构概览
-
-所有持久作者态都归属 Canonical Workspace VFS。Domain planner 把用户、AI、插件、导入或恢复输入转换为可逆的 Command 或 Transaction。生产写入只走一条持久化链路：
-
-```text
-Human gesture / AI proposal / plugin action
-    -> local domain planner
-    -> Domain Command / Transaction
-    -> Durable Operation Outbox
-    -> Atomic WorkspaceOperation Commit
-    -> confirmed revisions and local replica
-```
-
-规划完成的 Command 或 Transaction 也会在本地应用到 Canonical Workspace VFS，并记录进 Operation History。远端 ACK 只推进 confirmed revision，不会建立第二套作者态真相。
-
-`Intent` 保持为本地或 AI planner 输入；生产持久化从已经验证的 Command / Transaction 所形成的 `WorkspaceOperation` 开始。
-
-Canonical VFS 持有多个一等文档领域，并把它们投影给消费方，而不建立另一套作者态真相：
-
-```text
-Canonical Workspace VFS
-    ├── workspace.json / route-manifest.json
-    ├── PIR UI documents: page / layout / component / normalized ui.graph
-    ├── NodeGraph and Animation documents: pir-graph / pir-animation
-    ├── code documents and CodeReference bindings
-    └── assets / configuration
-            -> validation / diagnostics
-            -> renderer / preview runtime
-            -> production export
-            -> backend / Git projections
-```
-
-只有 renderer 或 compiler 需要树形视图时，才把 PIR tree materialize 为临时读取投影。编辑器和 AI 不持久化第二套树形真相源。
-
-## 文档
-
-根 README 只作为仓库入口。当前契约和项目状态维护在以下来源中：
-
-| 位置                                                                                                                                     | 用途                                              |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| [`apps/docs/`](apps/docs/)                                                                                                               | 用户与贡献者文档站                                |
-| [`apps/docs/guide/getting-started.md`](apps/docs/guide/getting-started.md)                                                               | 详细本地启动指南                                  |
-| [`specs/roadmap/global-phases.md`](specs/roadmap/global-phases.md)                                                                       | 规范的 G0-G6 产品阶段与当前 Gate                  |
-| [`specs/roadmap/g0-closure-evidence.md`](specs/roadmap/g0-closure-evidence.md)                                                           | G0 Passed 的可重复验证证据                        |
-| [`specs/roadmap/g1-closure-evidence.md`](specs/roadmap/g1-closure-evidence.md)                                                           | G1 Passed 的可重复验证证据                        |
-| [`specs/workspace/workspace-model.md`](specs/workspace/workspace-model.md)                                                               | Canonical Workspace 模型                          |
-| [`specs/decisions/34.core-package-boundaries.md`](specs/decisions/34.core-package-boundaries.md)                                         | 核心 package 所有权与依赖边界                     |
-| [`specs/decisions/35.canonical-workspace-hard-cut.md`](specs/decisions/35.canonical-workspace-hard-cut.md)                               | Canonical Workspace 生产边界                      |
-| [`specs/decisions/36.atomic-workspace-operation-commit.md`](specs/decisions/36.atomic-workspace-operation-commit.md)                     | Atomic `WorkspaceOperation` Commit 与 Outbox 边界 |
-| [`specs/decisions/37.verified-semantic-authoring-architecture.md`](specs/decisions/37.verified-semantic-authoring-architecture.md)       | 持续验证语义作者架构                              |
-| [`specs/decisions/25.authoring-symbol-environment.md`](specs/decisions/25.authoring-symbol-environment.md)                               | Workspace Semantic Index 契约                     |
-| [`specs/decisions/38.blueprint-component-instance-and-collection.md`](specs/decisions/38.blueprint-component-instance-and-collection.md) | Blueprint 组件与 Collection 契约                  |
-| [`specs/implementation/g1-semantic-component-collection.md`](specs/implementation/g1-semantic-component-collection.md)                   | 已完成的 G1 语义/组件/Collection 实施计划         |
-| [`apps/docs/reference/pir-spec.md`](apps/docs/reference/pir-spec.md)                                                                     | PIR 参考文档                                      |
-| [`specs/decisions/README.md`](specs/decisions/README.md)                                                                                 | 架构决策索引                                      |
-| [`specs/diagnostics/README.md`](specs/diagnostics/README.md)                                                                             | 诊断领域与诊断码目录                              |
-
-## 开发说明
-
-- `@prodivix/ui` 使用 SCSS 编写样式。
-- 应用层样式使用 Tailwind CSS 4 写法。
-- 在已配置的包内，优先使用 `@/...` 这类包内别名。
-- code-owned 能力通过 Code Authoring Environment 接入；所有领域向 revision-bound Workspace Semantic Index 发布并查询语义，不扫描其他编辑器的私有状态。
-- 避免依赖 DOM 层级、内部 class、快照或实现细节的耦合测试。优先测试用户可感知行为、公开 API、稳定状态结果和语义结果。
-- 扫描仓库文件时优先使用 `git ls-files`、`git diff --name-only`、`git grep` 等 Git 索引命令。
-
-## 贡献
-
-项目仍处于 alpha 阶段，重大改动直接实现当前目标架构，并以现行 canonical contract 作为唯一生产基线。较大改动前，请先阅读相关产品阶段、架构决策和实施计划。
-
-推荐入口：
-
-- [`AGENTS.md`](AGENTS.md)：跨工具共享的仓库架构与开发规则
-- [`CLAUDE.md`](CLAUDE.md)：Claude Code 专属仓库说明
-- [`apps/docs/community/contributing.md`](apps/docs/community/contributing.md)：贡献指南
-- [`specs/decisions/README.md`](specs/decisions/README.md)：架构决策导航
+- [`docs/architecture.md`](docs/architecture.md)：端到端架构图、子系统设计、依赖 DAG 与架构不变量
+- [`AGENTS.md`](AGENTS.md)：跨 AI 工具共享的仓库架构与开发规则
+- [`CLAUDE.md`](CLAUDE.md)：Claude Code 专属仓库工作流说明
+- [`CONTRIBUTING.md`](CONTRIBUTING.md)：贡献说明
 
 ## 许可证
 

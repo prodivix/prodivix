@@ -6,172 +6,31 @@
     "paths": {
       "@/*": ["./src/*"],
       "@prodivix/ai": ["../../packages/ai/src"],
-      "@prodivix/animation": ["../../packages/animation/src"],
-      "@prodivix/assets": ["../../packages/assets/src"],
-      "@prodivix/behavior": ["../../packages/behavior/src"],
-      "@prodivix/authoring": ["../../packages/authoring/src"],
-      "@prodivix/code-language": ["../../packages/code-language/src"],
-      "@prodivix/data": ["../../packages/data/src"],
-      "@prodivix/data-asyncapi": ["../../packages/data-asyncapi/src"],
-      "@prodivix/data-graphql": ["../../packages/data-graphql/src"],
-      "@prodivix/data-http": ["../../packages/data-http/src"],
-      "@prodivix/data-mock": ["../../packages/data-mock/src"],
-      "@prodivix/diagnostics": ["../../packages/diagnostics/src"],
-      "@prodivix/i18n": ["../../packages/i18n/src"],
-      "@prodivix/nodegraph": ["../../packages/nodegraph/src"],
-      "@prodivix/plugin-browser": ["../../packages/plugin-browser/src"],
-      "@prodivix/plugin-antd": ["../../packages/plugin-antd/src"],
-      "@prodivix/plugin-contracts": ["../../packages/plugin-contracts/src"],
-      "@prodivix/plugin-host": ["../../packages/plugin-host/src"],
-      "@prodivix/plugin-mui": ["../../packages/plugin-mui/src"],
-      "@prodivix/plugin-package": ["../../packages/plugin-package/src"],
-      "@prodivix/plugin-protocol": ["../../packages/plugin-protocol/src"],
-      "@prodivix/plugin-radix": ["../../packages/plugin-radix/src"],
-      "@prodivix/plugin-react-host": ["../../packages/plugin-react-host/src"],
-      "@prodivix/pir": ["../../packages/pir/src"],
-      "@prodivix/pir-react-renderer": ["../../packages/pir-react-renderer/src"],
-      "@prodivix/prodivix-compiler": ["../../packages/prodivix-compiler/src"],
-      "@prodivix/runtime-core": ["../../packages/runtime-core/src"],
-      "@prodivix/runtime-remote": ["../../packages/runtime-remote/src"],
-      "@prodivix/server-runtime": ["../../packages/server-runtime/src"],
-      "@prodivix/runtime-browser": ["../../packages/runtime-browser/src"],
-      "@prodivix/router": ["../../packages/router/src"],
+      "@prodivix/code-pir": ["../../packages/code-pir/src"],
       "@prodivix/shared": ["../../packages/shared/src"],
       "@prodivix/shared/package.json": ["../../packages/shared/package.json"],
       "@prodivix/shared/*": ["../../packages/shared/src/*"],
       "@prodivix/themes": ["../../packages/themes/src"],
       "@prodivix/themes/package.json": ["../../packages/themes/package.json"],
-      "@prodivix/tokens": ["../../packages/tokens/src"],
-      "@prodivix/ui/avatar": ["../../packages/ui/src/image/PdxAvatar.tsx"],
-      "@prodivix/ui/button-link": [
-        "../../packages/ui/src/button/PdxButtonLink.tsx"
-      ],
-      "@prodivix/ui/link": ["../../packages/ui/src/link/PdxLink.tsx"],
-      "@prodivix/ui/nav": ["../../packages/ui/src/nav/PdxNav.tsx"],
       "@prodivix/ui": ["../../packages/ui/src"],
       "@prodivix/ui/package.json": ["../../packages/ui/package.json"],
-      "@prodivix/workspace": ["../../packages/workspace/src"],
-      "@prodivix/workspace-sync": ["../../packages/workspace-sync/src"]
+      "@prodivix/web-eval": ["../../packages/web-eval/src"]
     }
   },
   "include": [
     "src/**/*",
+    "server/**/*.ts",
     "config/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ],
-  "exclude": ["node_modules"],
+  "exclude": ["node_modules", "dist"],
   "references": [
-    {
-      "path": "../../packages/behavior"
-    },
-    {
-      "path": "../../packages/animation"
-    },
-    {
-      "path": "../../packages/assets"
-    },
-    {
-      "path": "../../packages/shared"
-    },
-    {
-      "path": "../../packages/diagnostics"
-    },
-    {
-      "path": "../../packages/authoring"
-    },
-    {
-      "path": "../../packages/code-language"
-    },
-    {
-      "path": "../../packages/data"
-    },
-    {
-      "path": "../../packages/data-asyncapi"
-    },
-    {
-      "path": "../../packages/data-graphql"
-    },
-    {
-      "path": "../../packages/data-http"
-    },
-    {
-      "path": "../../packages/data-mock"
-    },
-    {
-      "path": "../../packages/pir"
-    },
-    {
-      "path": "../../packages/pir-react-renderer"
-    },
-    {
-      "path": "../../packages/runtime-core"
-    },
-    {
-      "path": "../../packages/runtime-remote"
-    },
-    {
-      "path": "../../packages/server-runtime"
-    },
-    {
-      "path": "../../packages/nodegraph"
-    },
-    {
-      "path": "../../packages/runtime-browser"
-    },
-    {
-      "path": "../../packages/router"
-    },
-    {
-      "path": "../../packages/workspace"
-    },
-    {
-      "path": "../../packages/workspace-sync"
-    },
-    {
-      "path": "../../packages/ai"
-    },
-    {
-      "path": "../../packages/i18n"
-    },
-    {
-      "path": "../../packages/plugin-contracts"
-    },
-    {
-      "path": "../../packages/plugin-antd"
-    },
-    {
-      "path": "../../packages/plugin-mui"
-    },
-    {
-      "path": "../../packages/plugin-radix"
-    },
-    {
-      "path": "../../packages/plugin-protocol"
-    },
-    {
-      "path": "../../packages/plugin-host"
-    },
-    {
-      "path": "../../packages/plugin-package"
-    },
-    {
-      "path": "../../packages/plugin-react-host"
-    },
-    {
-      "path": "../../packages/plugin-browser"
-    },
-    {
-      "path": "../../packages/prodivix-compiler"
-    },
-    {
-      "path": "../../packages/ui"
-    },
-    {
-      "path": "../../packages/themes"
-    },
-    {
-      "path": "../../packages/tokens"
-    }
+    { "path": "../../packages/shared" },
+    { "path": "../../packages/themes" },
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/code-pir" },
+    { "path": "../../packages/ai" },
+    { "path": "../../packages/web-eval" }
   ]
 }

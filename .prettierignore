@@ -8,12 +8,8 @@ bun.lockb
 **/build/**
 **/coverage/**
 **/.turbo/**
-**/.vitepress/cache/**
-**/.vitepress/dist/**
-**/.vitepress/.temp/**
 **/storybook-static/**
 **/out/**
 **/test-results/**
 **/playwright-report/**
 **/.tmp*/**
-packages/golden-conformance/.golden-*/**

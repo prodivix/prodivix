@@ -3,43 +3,17 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["VITEPRESS_BASE"],
-      "outputs": ["dist/**", ".vitepress/dist/**"]
+      "outputs": ["dist/**"]
     },
     "lint": {
       "outputs": []
     },
     "test": {
       "dependsOn": ["^build"],
-      "env": [
-        "PRODIVIX_VERIFY_G1_STANDALONE",
-        "PRODIVIX_VERIFY_G1_BROWSER",
-        "E2E_BROWSER_CHANNEL"
-      ],
       "outputs": []
     },
-    "@prodivix/plugin-contracts#test": {
-      "dependsOn": ["build"],
-      "outputs": []
-    },
-    "@prodivix/plugin-host#test": {
-      "dependsOn": ["build"],
-      "outputs": []
-    },
-    "@prodivix/plugin-package#test": {
-      "dependsOn": ["build"],
-      "outputs": []
-    },
-    "@prodivix/plugin-react-host#test": {
-      "dependsOn": ["build"],
-      "outputs": []
-    },
-    "@prodivix/plugin-protocol#test": {
-      "dependsOn": ["build"],
-      "outputs": []
-    },
-    "@prodivix/plugin-browser#test": {
-      "dependsOn": ["build"],
+    "typecheck": {
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "dev": {
@@ -53,6 +27,9 @@
     "build-storybook": {
       "dependsOn": ["^build"],
       "outputs": ["storybook-static/**"]
+    },
+    "clean": {
+      "cache": false
     }
   }
 }

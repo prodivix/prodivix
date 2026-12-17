@@ -1,0 +1,42 @@
+{
+  "name": "@prodivix/web-eval",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Hybrid Browser + LLM Website Evaluator for WCAG accessibility, unrequested AI bloat, and layout/positional expectations",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "lint": "eslint .",
+    "build": "pnpm run clean && tsc -p tsconfig.json",
+    "clean": "node -e \"const fs=require('node:fs'); fs.rmSync('dist',{recursive:true,force:true}); fs.rmSync('tsconfig.tsbuildinfo',{force:true})\"",
+    "test": "pnpm run typecheck && vitest --config vitest.config.ts --run",
+    "test:watch": "vitest --config vitest.config.ts",
+    "typecheck": "tsc -b tsconfig.test.json --pretty false"
+  },
+  "dependencies": {
+    "@prodivix/ai": "workspace:*",
+    "@prodivix/code-pir": "workspace:*",
+    "@prodivix/shared": "workspace:*",
+    "axe-core": "^4.12.1",
+    "esbuild": "^0.28.1",
+    "playwright": "^1.61.1",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.9"
+  }
+}

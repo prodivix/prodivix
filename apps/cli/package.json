@@ -1,30 +1,30 @@
 {
   "name": "@prodivix/cli",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
-  "bin": "./bin/prodivix.js",
+  "bin": {
+    "prodivix": "./bin/prodivix.js"
+  },
   "scripts": {
     "dev": "tsx src/cli.ts",
-    "build": "pnpm run typecheck && esbuild src/cli.ts --bundle --external:typescript --platform=node --format=esm --target=node22 --outfile=dist/cli.js && node bin/prodivix.js --help",
-    "start": "node dist/cli.js",
+    "build": "pnpm run typecheck && esbuild src/cli.ts --bundle --packages=external --platform=node --format=esm --target=node22 --outfile=dist/cli.js && node bin/prodivix.js --help",
+    "clean": "node -e \"const fs=require('node:fs'); fs.rmSync('dist',{recursive:true,force:true})\"",
     "lint": "eslint .",
-    "test": "pnpm run typecheck && tsx --test src/verification.test.ts src/agent.test.ts src/backendTransport.test.ts src/workspaceProduct.test.ts src/boundedInput.test.ts",
+    "test": "pnpm run typecheck && vitest --config vitest.config.ts --run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prodivix/ai": "workspace:*",
-    "@prodivix/pir": "workspace:*",
-    "@prodivix/prodivix-compiler": "workspace:*",
-    "@prodivix/shared": "workspace:*",
-    "@prodivix/verification": "workspace:*",
-    "@prodivix/workspace": "workspace:*",
+    "@prodivix/code-pir": "workspace:*",
+    "@prodivix/web-eval": "workspace:*",
     "commander": "^15.0.0",
     "typescript": "~6.0.3"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",
     "esbuild": "^0.28.1",
-    "tsx": "^4.22.4"
+    "tsx": "^4.22.4",
+    "vitest": "^4.1.9"
   }
 }

@@ -10,10 +10,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./wire": {
-      "types": "./dist/wire/index.d.ts",
-      "import": "./dist/wire/index.js"
-    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -24,31 +20,14 @@
     "clean": "node -e \"const fs=require('node:fs'); fs.rmSync('dist',{recursive:true,force:true}); fs.rmSync('tsconfig.tsbuildinfo',{force:true})\"",
     "lint": "eslint .",
     "test": "pnpm run typecheck && vitest --config vitest.config.ts --run",
-    "test:g4-v1-context-policy": "pnpm run typecheck && vitest --config vitest.config.ts --run src/policy/agentPolicyEvaluation.test.ts src/context/agentContextBuilder.test.ts",
-    "test:g4-v1-provider-capabilities": "pnpm run typecheck && vitest --config vitest.config.ts --run src/providers/agentProviderCodec.test.ts src/providers/agentProviderAdapter.conformance.test.ts src/providers/agentCapabilityQualification.test.ts src/providers/agentInvocation.test.ts src/providers/agentProviderJob.test.ts src/usage/agentUsage.test.ts",
-    "test:g4-v2-multimodal": "pnpm run typecheck && vitest --config vitest.config.ts --run src/multimodal/agentMediaCodec.test.ts src/multimodal/agentMediaTransform.test.ts src/multimodal/agentMultimodalContext.conformance.test.ts src/multimodal/agentGeneratedArtifact.integration.test.ts src/multimodal/agentRealtimeMedia.test.ts",
-    "test:g4-v3-hosted-capabilities": "pnpm run typecheck && vitest --config vitest.config.ts --run src/hosted/agentToolRegistry.test.ts src/hosted/agentToolLifecycle.conformance.test.ts src/hosted/agentRetrieval.test.ts src/hosted/agentCapabilityBoundaries.test.ts src/hosted/agentParallelTool.test.ts src/hosted/agentHostedCodec.test.ts",
-    "test:g4-v4-control-plane": "pnpm run typecheck && vitest --config vitest.config.ts --run src/control/agentTask.test.ts src/control/agentRunReducer.test.ts src/control/agentControlPlane.conformance.test.ts src/control/agentAuditCodec.test.ts",
-    "test:g4-v5-proposal-approval": "pnpm run typecheck && vitest --config vitest.config.ts --run src/proposal/agentProposalApproval.test.ts",
-    "test:g4-v6-verification": "pnpm run typecheck && vitest --config vitest.config.ts --run src/verification/agentVerification.test.ts",
-    "test:g4-v7-product": "pnpm run typecheck && vitest --config vitest.config.ts --run src/product/agentProduct.test.ts",
-    "test:g4-v8-security": "pnpm run typecheck && vitest --config vitest.config.ts --run src/security/agentSecurity.test.ts src/providers/agentProviderRuntime.test.ts src/providers/agentNativeProviderAdapters.conformance.test.ts",
-    "test:g4-v8-model-eval": "pnpm run typecheck && vitest --config vitest.config.ts --run src/providers/agentCapabilityProbeProgram.test.ts src/providers/agentCapabilityProbeCiphertext.test.ts src/providers/agentCapabilityProbeProviderResource.test.ts src/providers/agentCapabilityProbeProviderRequest.test.ts src/providers/agentCapabilityProbeProviderWire.test.ts src/providers/agentHostedRetrievalRuntimeResourceLifecycleTransport.test.ts src/providers/agentHostedRetrievalRuntimeResourceLifecycleRaw.test.ts src/providers/agentHostedRetrievalRuntimeResourcePartialPrepareCleanup.test.ts src/providers/agentNativeProviderAdapters.conformance.test.ts src/providers/agentNativeProviderOptionalCapability.conformance.test.ts src/providers/agentNativeProviderOptionalCapabilityExtractor.conformance.test.ts src/providers/agentNativeProviderStateVault.conformance.test.ts src/providers/agentNativeProviderCapabilityObservation.conformance.test.ts src/evaluation/agentEvaluationPlan.test.ts src/evaluation/agentEvaluationReleasePlan.test.ts src/evaluation/agentEvaluationCorpusMaterial.test.ts src/evaluation/agentEvaluationFrozenConfigCommitment.test.ts src/evaluation/agentEvaluationPreDispatchFailure.test.ts src/evaluation/agentEvaluationCapabilityExecution.test.ts src/evaluation/agentEvaluationCapabilitySpecificReceipt.test.ts src/evaluation/agentEvaluationCapabilitySpecificOwnerBinding.test.ts src/evaluation/agentEvaluationCapabilityEffectAuthority.test.ts src/evaluation/agentEvaluationNativeOptionalCapabilityBootstrap.test.ts src/evaluation/agentEvaluationAttemptAuthorityOwnerReceipt.test.ts src/evaluation/agentEvaluationProviderCapabilityObservation.test.ts src/evaluation/agentEvaluationEndpointSmoke.test.ts src/evaluation/agentEvaluationResultContract.test.ts src/evaluation/agentEvaluationControlledRuntime.test.ts src/evaluation/agentEvaluationBlindReviewProjection.test.ts src/evaluation/agentEvaluationReviewCandidate.test.ts src/evaluation/agentEvaluationValidatedHumanReview.test.ts src/evaluation/agentEvaluationEvidenceAuthenticity.test.ts src/evaluation/agentEvaluationEvidenceArchiveAuthorityRecords.test.ts src/evaluation/agentEvaluationEvidenceArchive.test.ts src/evaluation/agentEvaluationEvidenceBundle.test.ts src/evaluation/agentEvaluationResults.test.ts src/evaluation/agentEvaluationRunner.test.ts src/evaluation/agentEvaluationCodec.test.ts",
-    "test:g4-v9-closure": "pnpm run typecheck && vitest --config vitest.config.ts --run src/closure/agentG4Closure.test.ts",
     "typecheck": "tsc -b tsconfig.test.json --pretty false"
   },
   "dependencies": {
-    "@noble/hashes": "2.2.0",
-    "@prodivix/assets": "workspace:*",
-    "@prodivix/diagnostics": "workspace:*",
-    "@prodivix/shared": "workspace:*",
-    "ajv": "^8.20.0"
+    "@prodivix/shared": "workspace:*"
   },
   "devDependencies": {
-    "cross-env": "^10.1.0",
-    "fast-check": "^4.9.0",
+    "@types/node": "^26.1.0",
     "typescript": "~6.0.3",
-    "vite": "^8.1.3",
     "vitest": "^4.1.9"
   }
 }

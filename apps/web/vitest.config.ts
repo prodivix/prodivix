@@ -1,4 +1,4 @@
-﻿import { coverageConfigDefaults, defineConfig } from 'vitest/config';
+﻿import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { createWebResolveAliases } from './config/resolveAliases.ts';
 
@@ -10,24 +10,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/test-utils/setup.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: [
-        ...coverageConfigDefaults.exclude,
-        'src/editor/features/blueprint/editor/inspector/components/AlignItemsIcons.tsx',
-        'src/editor/features/blueprint/editor/inspector/components/FlexDirectionIcons.tsx',
-        'src/editor/features/blueprint/editor/inspector/components/JustifyContentIcons.tsx',
-      ],
-      thresholds: {
-        'src/editor/features/blueprint/**': {
-          statements: 80,
-          branches: 60,
-          functions: 60,
-          lines: 80,
-        },
-      },
-    },
+    setupFiles: ['./src/test/setup.ts'],
   },
 });

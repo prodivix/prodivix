@@ -1,11 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "noEmit": true,
-    "types": ["vitest/globals"],
+    "types": ["vitest/globals", "node"],
     "paths": {
-      "@prodivix/assets": ["../assets/dist/index.d.ts"],
-      "@prodivix/diagnostics": ["../diagnostics/dist/index.d.ts"],
       "@prodivix/shared": ["../shared/dist/index.d.ts"],
       "@prodivix/shared/*": ["../shared/dist/*"]
     }
@@ -13,8 +12,8 @@
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"],
   "references": [
-    { "path": "../assets" },
-    { "path": "../diagnostics" },
-    { "path": "../shared" }
+    {
+      "path": "../shared"
+    }
   ]
 }

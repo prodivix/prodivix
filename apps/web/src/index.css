@@ -1,58 +1,97 @@
 @import 'tailwindcss';
 
 :root {
-  --app-font-scale: 1;
+  --bg-canvas: #ffffff;
+  --bg-panel: #f7f7f8;
+  --bg-raised: #ededf0;
+  --text-primary: #0a0a0a;
+  --text-secondary: #404040;
+  --text-muted: #525252;
+  --text-inverse: #ffffff;
+  --border-subtle: #e5e5ea;
+  --border-default: #d2d2d8;
+  --border-strong: #737373;
+  --accent-color: #0a0a0a;
+  --accent-hover: #262626;
+  --success-color: #14532d;
+  --success-subtle: #dcfce7;
+  --warning-color: #78350f;
+  --warning-subtle: #fef3c7;
+  --danger-color: #991722;
+  --danger-subtle: #ffe4e5;
+  --info-color: #1e3a8a;
+  --info-subtle: #dbeafe;
+  --font-family-ui:
+    'Mona Sans Variable', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei',
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family-mono:
+    'Monaspace Neon', 'SFMono-Regular', 'Cascadia Code', Menlo, Monaco,
+    Consolas, monospace;
+}
+
+/* Guarantee WCAG 2.1 AA (>= 4.5:1) contrast on raised surfaces and semantic badges in both themes. */
+html[data-theme='light'] {
+  --text-secondary: #404040;
+  --text-muted: #525252;
+  --success-color: #14532d;
+  --success-subtle: #dcfce7;
+  --warning-color: #78350f;
+  --warning-subtle: #fef3c7;
+  --danger-color: #991722;
+  --danger-subtle: #ffe4e5;
+}
+
+html[data-theme='dark'] {
+  --text-secondary: #e5e5e5;
+  --text-muted: #c4c4c4;
+  --success-color: #86efac;
+  --success-subtle: #0a2e1a;
+  --warning-color: #fde68a;
+  --warning-subtle: #472007;
+  --danger-color: #fda4af;
+  --danger-subtle: #650d14;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
 }
 
 body {
-  font-family: var(
-    --font-family-ui,
-    'Mona Sans Variable',
-    'HarmonyOS Sans',
-    'PingFang SC',
-    'Microsoft YaHei',
-    'Noto Sans CJK SC',
-    'Source Han Sans SC',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    sans-serif
-  );
-  background-color: var(--bg-canvas, #ffffff);
-  color: var(--text-primary, #000000);
-  line-height: var(--line-height-normal, 1.5);
-  font-size: calc(var(--font-size-lg, 16px) * var(--app-font-scale));
+  font-family: var(--font-family-ui);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
-.cm-editor,
-.cm-scroller,
-.cm-content,
-.cm-gutters,
-.monaco-editor,
-.monaco-editor .view-line,
-.monaco-editor .margin {
-  font-family: var(
-    --font-family-mono,
-    'Monaspace Neon',
-    'SFMono-Regular',
-    'Cascadia Code',
-    'Noto Sans Mono CJK SC',
-    'Sarasa Mono SC',
-    'Microsoft YaHei',
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+iframe:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
 }
 
-body[data-density='compact'] {
-  --spacing-xs: 3px;
-  --spacing-sm: 6px;
-  --spacing-md: 12px;
-  --spacing-lg: 18px;
-  --spacing-xl: 24px;
-  --spacing-2xl: 36px;
-  line-height: 1.35;
+.studio-mono {
+  font-family: var(--font-family-mono);
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-default);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background-color: transparent;
 }

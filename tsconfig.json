@@ -8,103 +8,19 @@
       "path": "./packages/shared"
     },
     {
-      "path": "./packages/diagnostics"
-    },
-    {
-      "path": "./packages/behavior"
-    },
-    {
-      "path": "./packages/verification"
-    },
-    {
-      "path": "./packages/verification-adapters"
-    },
-    {
-      "path": "./packages/verification-browser"
-    },
-    {
-      "path": "./packages/authoring"
-    },
-    {
-      "path": "./packages/code-language"
-    },
-    {
-      "path": "./packages/pir"
-    },
-    {
-      "path": "./packages/pir-react-renderer"
-    },
-    {
-      "path": "./packages/workspace"
-    },
-    {
-      "path": "./packages/workspace-sync"
-    },
-    {
-      "path": "./packages/runtime-core"
-    },
-    {
-      "path": "./packages/runtime-vitest"
-    },
-    {
-      "path": "./packages/runtime-remote"
-    },
-    {
-      "path": "./packages/runtime-remote-postgres"
-    },
-    {
-      "path": "./apps/remote-runner-control-plane"
-    },
-    {
-      "path": "./apps/remote-runner-worker"
-    },
-    {
-      "path": "./apps/remote-preview-host"
-    },
-    {
-      "path": "./packages/data"
-    },
-    {
-      "path": "./packages/data-http"
-    },
-    {
-      "path": "./packages/data-mock"
-    },
-    {
-      "path": "./packages/nodegraph"
-    },
-    {
-      "path": "./packages/animation"
-    },
-    {
-      "path": "./packages/runtime-browser"
-    },
-    {
-      "path": "./packages/router"
-    },
-    {
-      "path": "./packages/ai"
-    },
-    {
-      "path": "./packages/plugin-contracts"
-    },
-    {
-      "path": "./packages/plugin-protocol"
-    },
-    {
-      "path": "./packages/plugin-host"
-    },
-    {
-      "path": "./packages/plugin-browser"
+      "path": "./packages/themes"
     },
     {
       "path": "./packages/ui"
     },
     {
-      "path": "./packages/themes"
+      "path": "./packages/code-pir"
     },
     {
-      "path": "./packages/tokens"
+      "path": "./packages/ai"
+    },
+    {
+      "path": "./packages/web-eval"
     }
   ]
 }

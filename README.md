@@ -1,70 +1,63 @@
 # Prodivix
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.0--alpha-orange.svg)
+![Version](https://img.shields.io/badge/version-0.2.0--alpha-orange.svg)
 
 Language: English | [简体中文](README.zh-CN.md)
 
-Prodivix is an open-source, browser-based visual development environment for modern front-end applications. It combines blueprint editing, node-graph logic, animation authoring, code authoring, workspace persistence, diagnostics, preview, and production export around a canonical Workspace VFS.
+Prodivix v2 is an open-source, **code-first AI website builder and hybrid evaluation studio**. It combines direct React/TSX + Tailwind & HTML generation with progressive lossless Code → PIR inspection/patching and a Playwright + VLM evaluator built to catch the real-world failure modes of AI-generated websites.
 
-The **Canonical Workspace VFS is the single source of authoring truth**. PIR owns normalized UI documents; NodeGraph and Animation use their own Workspace document types, while route manifests, code documents, assets, and configuration remain first-class records. `CodeReference` connects domain documents to code without embedding the source into a single giant JSON file.
+> **Looking for Prodivix v1?** The Summer 2026 v1 release (G0–G4 Canonical Workspace VFS, Go backend, NodeGraph/Animation editors, and Plugin platform) is archived intact at branch and tag [`archive/v1-summer-2026`](../../tree/archive/v1-summer-2026).
 
-Prodivix is in active alpha development. The canonical phase status is maintained in [`specs/roadmap/current-status.md`](specs/roadmap/current-status.md) so this README does not drift from engineering Gates.
+## Why Prodivix v2?
 
-## Project Goals
+Modern AI coding models are great at writing standard React/TSX, Tailwind CSS, and HTML—and terrible at working inside locked-in proprietary JSON schemas or multi-step pre-approval bureaucracies. At the same time, AI-generated sites routinely fail in three predictable ways: broken accessibility, bloated unrequested "AI slop" (fake testimonials, dead `href="#"` controls, gratuitous badges), and unintended layout shifts when users ask for a small targeted edit.
 
-Prodivix is built around several long-term constraints:
+Prodivix v2 solves this with three focused layers:
 
-- **One canonical authoring truth**: Workspace, Route, PIR, Code, Asset, and Config documents live in the Canonical Workspace VFS rather than editor-private mirrors.
-- **One durable write path**: production authoring changes are planned as Domain Commands or Transactions, persisted through the Durable Outbox, and synchronized through an Atomic `WorkspaceOperation` Commit.
-- **Low-cost PIR evolution**: every G1 consumer uses the stable, version-neutral PIR-current domain model; numeric wire upgrades stay inside immutable schemas, generated boundary contracts, codecs, and deterministic migrations.
-- **Visual editing without a ceiling**: visual workflows coexist with real code, external packages, diagnostics, source navigation, and production export.
-- **Local-first recovery**: confirmed snapshots, pending operations, retry, conflict recovery, and offline reopening use the formal local replica and Outbox contracts.
-- **Evidence-based product gates**: architecture decisions, implementation status, and product-gate status are tracked separately under `specs/`.
+### 1. Code-First AI Generation with Snapshot Rollback (`@prodivix/ai`)
+
+- Generates and edits **standard React/TSX + Tailwind CSS or standalone HTML** directly—no rigid pre-approval bureaucracy.
+- Safety comes from **sandboxed preview execution** and **immutable `SnapshotHistory` rollback** (instant undo, redo, and jump-to-snapshot).
+- Thin, zero-bloat native `fetch` multimodal LLM adapters for **OpenAI**, **Anthropic**, **Gemini**, **OpenAI-compatible** endpoints, and a deterministic **Mock** provider.
+- Keeps generation and editing prompts lean and unconstrained, applying concrete post-hoc evaluation findings via `refineWebsiteFromEval`.
+
+### 2. Progressive Lossless Code → PIR (`@prodivix/code-pir`)
+
+- Progressively lifts arbitrary real-world React/TSX (hooks, TypeScript types, `.map()`, ternaries, `cond && <JSX />`, custom components, inline SVGs) and HTML into a lightweight semantic PIR—**never fail-closed** on real code.
+- Represents dynamic expressions as explicit `code-island` nodes while recursively lifting inner JSX templates and detecting suspected no-op handlers (`() => {}`, `console.log`, bare `preventDefault()`).
+- Injects `data-pir-id` attributes (`instrumentSourceWithPirIds`) and hydrates the PIR with live Chromium bounding boxes (`hydratePirWithDom`).
+- Supports **surgical span-based source patching** (`update-text`, `update-className`, `update-prop`, `delete-node`) that preserves surrounding imports, hooks, comments, and formatting, plus compact LLM outlines (`serializePirForLlm`).
+
+### 3. Hybrid Browser + LLM Website Evaluation (`@prodivix/web-eval`)
+
+Runs real Chromium probes via Playwright (on URLs, standalone HTML, static folders, or on-the-fly `esbuild`-bundled React/TSX) combined with multimodal VLM judges and a **100% offline deterministic heuristic fallback**:
+
+- **WCAG 2.1 / 2.2 Accessibility**: offline `axe-core` audit + real `Tab` keyboard navigation checks (focus visibility, focus traps, heading level skips, `<24x24px` touch targets) + VLM semantic checks (generic `alt`, vague link copy, reading order, contrast over media).
+- **Unrequested Element / AI Slop & Meta-Copy Leakage**: numbered **Set-of-Mark (SoM)** screenshots (including eyebrow/subtitle/footer copy blocks) + **Dead/Fake UI click probing** + end-user LLM intent alignment classifying `required`, `necessary-support`, `unrequested-bloat`, `fake-or-dead`, and `meta-copy` (`prompt-leakage`, `tech-stack-leakage`, `tautological-subtitle`, `self-narration`), scored by element count, viewport pixel area, dead control ratio, and meta-copy area.
+- **Layout Expectation, Edit Locality & Agentic Browser UX (`--agentic`)**: visual hierarchy review, desktop (`1440×900`) vs mobile (`375×812`) responsive checks, click-triggered sibling `interactionJumps`, **Edit Locality** before/after bounding-box caliper diffs (`dx/dy/dw/dh`) + VLM judgment, and an optional `Expect → Act → Observe → Judge` agentic walkthrough with live ARIA state telemetry.
+- **External UX Rubric Packs & Custom Chromium**: pass `--rubric-dir` (`loadRubricPack`) to supply Markdown UX criteria/anti-pattern examples as optional VLM references and `--chromium-path` to select a custom browser binary.
+- **Stdio MCP Server (`prodivix mcp`)**: expose `prodivix_eval_website`, `prodivix_lift_code_to_pir`, `prodivix_patch_pir_source`, and `prodivix_load_rubric_pack` over standard JSON-RPC 2.0 stdio to external coding agents.
+- Produces self-contained monochrome HTML reports (`renderHtmlReport`) and structured `repairIssues` that feed straight back into `@prodivix/ai`.
 
 ## Repository Layout
 
 ```text
 .
 ├── apps/
-│   ├── web/                  # Browser editor and application composition root
-│   ├── backend/              # Go backend, Atomic Commit, persistence, and sync APIs
-│   ├── cli/                  # Command-line tooling
-│   ├── vscode/               # VS Code extension and debugger integration
-│   ├── docs/                 # VitePress documentation site
-│   └── plugin-sandbox/       # Browser plugin sandbox application
+│   ├── cli/               # CLI runner (generate, lift, eval, refine)
+│   └── web/               # Browser studio UI (preview, PIR inspector, eval report, rollback)
 ├── packages/
-│   ├── animation/            # Animation contracts, authoring helpers, and evaluation
-│   ├── authoring/            # Workspace Semantic Index kernel and code authoring contracts
-│   ├── code-language/        # Revision-bound language and shader compile capabilities
-│   ├── diagnostics/          # Diagnostic contracts, catalogs, and collections
-│   ├── golden-conformance/   # Living Golden App and G0 conformance gate
-│   ├── nodegraph/            # NodeGraph model, validation, and execution kernel
-│   ├── pir/                  # PIR normalization, graph, materialization, and validation
-│   ├── pir-react-renderer/   # React projection of framework-neutral PIR
-│   ├── router/               # Route contracts, matching, composition, and validation
-│   ├── runtime-core/         # Transport-neutral execution contracts and registries
-│   ├── runtime-browser/      # Browser runtime adapters and animation projections
-│   ├── workspace/            # Canonical Workspace VFS, commands, history, and projection
-│   ├── workspace-sync/       # Atomic Commit planning, Outbox, conflict, and recovery
-│   ├── prodivix-compiler/    # Production export and code generation
-│   ├── ai/                   # Shared AI provider and runtime foundations
-│   ├── i18n/                 # Internationalization resources
-│   ├── shared/               # Remaining cross-domain primitives
-│   ├── tokens/               # DTCG Format/Resolver current models, codecs, and semantic providers
-│   ├── themes/               # Product-theme manifests and CSS variable projection
-│   ├── ui/                   # Shared UI components
-│   ├── vscode-debugger/      # PIR debug adapter for VS Code
-│   └── plugin-*/             # Plugin contracts, hosts, tooling, and official adapters
-├── scripts/                  # Repository automation and verification entry points
-├── specs/                    # Decisions, contracts, roadmaps, and implementation plans
-├── tests/                    # Repository-level and E2E tests
+│   ├── shared/            # Zero-dep canonical & safety primitives, shared component types
+│   ├── themes/            # Monochrome theme manifests and CSS variable projections
+│   ├── ui/                # Shared React UI component library (SCSS)
+│   ├── code-pir/          # Progressive lossless Code -> PIR lifter, patcher, serializer
+│   ├── ai/                # Multimodal LLM client, website agent, SnapshotHistory
+│   └── web-eval/          # Hybrid Playwright + VLM website evaluator & HTML report renderer
+├── docs/
+│   └── architecture.md    # Detailed v2 architecture diagrams & package ownership
 └── package.json
 ```
-
-## Current Status
-
-The canonical current phase status is maintained in [`specs/roadmap/current-status.md`](specs/roadmap/current-status.md). Global phase definitions and exit gates live in [`specs/roadmap/global-phases.md`](specs/roadmap/global-phases.md); repeatable G0/G1 evidence lives in the adjacent evidence documents. The README intentionally does not duplicate the status table.
 
 ## Getting Started
 
@@ -72,9 +65,7 @@ The canonical current phase status is maintained in [`specs/roadmap/current-stat
 
 - Node.js 22 or newer
 - pnpm 11.9.0 (Corepack recommended)
-- Go 1.24 or newer
 - Git
-- PostgreSQL for backend-backed Workspace flows
 
 ### Install
 
@@ -82,125 +73,36 @@ The canonical current phase status is maintained in [`specs/roadmap/current-stat
 git clone https://github.com/Mdr-Tutorials/prodivix.git
 cd prodivix
 pnpm install
+pnpm exec playwright install chromium
 ```
 
-### Run Locally
+### Configure Optional LLM Provider
 
-For day-to-day development, start the backend and Web editor in separate terminals:
+Copy `.env.example` to `.env.local` and set any supported provider key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or `PRODIVIX_LLM_*`). Without an API key, `@prodivix/web-eval` runs its full Playwright browser probe + deterministic heuristic evaluation offline.
 
-```bash
-pnpm dev:backend
-pnpm dev:web
-```
+### Common Commands
 
-Backend-backed Workspace, authentication, synchronization, and project persistence require PostgreSQL. From `apps/backend`, run `docker compose up -d` to start a local database. Backend dependencies are managed by Go modules and can be preloaded with `go mod download`. See [`apps/backend/README.md`](apps/backend/README.md) for backend-specific setup.
+| Command             | Description                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm dev`          | Run workspace dev tasks via Turbo                                                              |
+| `pnpm dev:web`      | Start the browser studio (`apps/web`)                                                          |
+| `pnpm dev:cli`      | Run the CLI in development mode                                                                |
+| `pnpm build`        | Build all packages and apps via Turbo                                                          |
+| `pnpm lint`         | Run ESLint across the repository                                                               |
+| `pnpm typecheck`    | Run TypeScript checks across workspaces                                                        |
+| `pnpm test`         | Run all unit and Playwright integration tests                                                  |
+| `pnpm format`       | Format code and docs with Prettier                                                             |
+| `pnpm cli --help`   | Run the built Prodivix CLI (`eval`, `lift`, `generate`, `mcp`)                                 |
+| `pnpm eval --help`  | Run the website evaluator (`--agentic`, `--rubric-dir`, `--chromium-path`, `--heuristic-only`) |
+| `pnpm cli mcp`      | Start the stdio MCP server for external coding agents                                          |
+| `pnpm storybook:ui` | Launch `@prodivix/ui` Storybook                                                                |
 
-On Windows, `scripts\start-dev.bat` can open the native PostgreSQL, Mailpit inbox, backend, Web editor, and UI Storybook processes together. Copy `.env.example` to `.env.local` to configure the local database and password recovery email; the database and backend launchers read the same `BACKEND_DB_URL`. Install `mailpit.exe` in `.tmp/tools/mailpit` or set `PRODIVIX_MAILPIT_BIN` before starting the inbox. Captured development emails are available at `http://localhost:8025`; see [backend configuration](apps/backend/README.md) for SMTP settings.
+## Architecture & Documentation
 
-Common entry points:
-
-| Command                | Description                              |
-| ---------------------- | ---------------------------------------- |
-| `pnpm dev:web`         | Start the browser editor                 |
-| `pnpm dev:backend`     | Start the Go backend                     |
-| `pnpm dev:backend:hot` | Start the backend with Air hot reload    |
-| `pnpm dev:docs`        | Start the documentation site             |
-| `pnpm dev:cli`         | Start CLI development mode               |
-| `pnpm dev:vscode`      | Start VS Code extension development mode |
-| `pnpm storybook:ui`    | Start the UI package Storybook           |
-
-Repository-level commands:
-
-| Command                         | Description                                             |
-| ------------------------------- | ------------------------------------------------------- |
-| `pnpm build`                    | Build packages and applications through Turbo           |
-| `pnpm lint`                     | Run lint and repository boundary checks                 |
-| `pnpm test`                     | Run repository tests through Turbo                      |
-| `pnpm test:golden`              | Run the Living Golden App conformance suite             |
-| `pnpm run verify:g1:standalone` | Install, typecheck, test, and build the exported G1 app |
-| `pnpm run verify:g1:browser`    | Run the exported G1 app and verify WebGL2/WebGPU        |
-| `pnpm run verify:g0`            | Re-run the complete eight-stage G0 closure verification |
-| `pnpm test:e2e:smoke`           | Run the smoke E2E suite                                 |
-| `pnpm run format`               | Format TypeScript, Markdown, JSON, styles, and Go code  |
-
-`pnpm run verify:g0` verifies the non-browser Truth & Change Kernel. `pnpm run verify:g1:standalone` separately verifies generated-project installation, typechecking, tests, and production build. `pnpm run verify:g1:browser` repeats the independent production build, serves it on an ephemeral local origin, verifies route and form behavior, and compiles minimal shaders through real WebGL2 and WebGPU devices. Visual regression, accessibility, performance, and formal later-phase `VerificationEvidence` remain separate gates.
-
-## Architecture Overview
-
-All durable authoring state belongs to the Canonical Workspace VFS. Domain planners convert user, AI, plugin, import, or recovery input into reversible Commands or Transactions. A production write then follows one durable path:
-
-```text
-Human gesture / AI proposal / plugin action
-    -> local domain planner
-    -> Domain Command / Transaction
-    -> Durable Operation Outbox
-    -> Atomic WorkspaceOperation Commit
-    -> confirmed revisions and local replica
-```
-
-The planned Command or Transaction is also applied locally to the Canonical Workspace VFS and recorded in Operation History. Remote acknowledgement advances the confirmed revision without creating a second authoring truth.
-
-`Intent` stays inside local or AI planners; production persistence begins with a validated Command or Transaction wrapped as a `WorkspaceOperation`.
-
-The canonical VFS owns several first-class document domains and projects them into consumers without creating another authoring truth:
-
-```text
-Canonical Workspace VFS
-    ├── workspace.json / route-manifest.json
-    ├── PIR UI documents: page / layout / component / normalized ui.graph
-    ├── NodeGraph and Animation documents: pir-graph / pir-animation
-    ├── code documents and CodeReference bindings
-    └── assets / configuration
-            -> validation / diagnostics
-            -> renderer / preview runtime
-            -> production export
-            -> backend / Git projections
-```
-
-PIR trees are materialized only as temporary read projections where a renderer or compiler needs them. Editors and AI do not persist a second tree-shaped source of truth.
-
-## Documentation
-
-The root README is the repository entry point. Current contracts and project status live in the following sources:
-
-| Location                                                                                                                                 | Purpose                                                |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`apps/docs/`](apps/docs/)                                                                                                               | User and contributor documentation site                |
-| [`apps/docs/guide/getting-started.md`](apps/docs/guide/getting-started.md)                                                               | Detailed local setup                                   |
-| [`specs/roadmap/global-phases.md`](specs/roadmap/global-phases.md)                                                                       | Canonical G0-G6 product phases and current gate        |
-| [`specs/roadmap/g0-closure-evidence.md`](specs/roadmap/g0-closure-evidence.md)                                                           | Repeatable evidence for G0 Passed                      |
-| [`specs/roadmap/g1-closure-evidence.md`](specs/roadmap/g1-closure-evidence.md)                                                           | Repeatable evidence for G1 Passed                      |
-| [`specs/workspace/workspace-model.md`](specs/workspace/workspace-model.md)                                                               | Canonical Workspace model                              |
-| [`specs/decisions/34.core-package-boundaries.md`](specs/decisions/34.core-package-boundaries.md)                                         | Core package ownership and dependency boundaries       |
-| [`specs/decisions/35.canonical-workspace-hard-cut.md`](specs/decisions/35.canonical-workspace-hard-cut.md)                               | Canonical Workspace production boundary                |
-| [`specs/decisions/36.atomic-workspace-operation-commit.md`](specs/decisions/36.atomic-workspace-operation-commit.md)                     | Atomic `WorkspaceOperation` Commit and Outbox boundary |
-| [`specs/decisions/37.verified-semantic-authoring-architecture.md`](specs/decisions/37.verified-semantic-authoring-architecture.md)       | Verified semantic authoring architecture               |
-| [`specs/decisions/25.authoring-symbol-environment.md`](specs/decisions/25.authoring-symbol-environment.md)                               | Workspace Semantic Index contract                      |
-| [`specs/decisions/38.blueprint-component-instance-and-collection.md`](specs/decisions/38.blueprint-component-instance-and-collection.md) | Blueprint component and Collection contract            |
-| [`specs/implementation/g1-semantic-component-collection.md`](specs/implementation/g1-semantic-component-collection.md)                   | Completed G1 semantic/component/Collection plan        |
-| [`apps/docs/reference/pir-spec.md`](apps/docs/reference/pir-spec.md)                                                                     | PIR reference documentation                            |
-| [`specs/decisions/README.md`](specs/decisions/README.md)                                                                                 | Architecture decision index                            |
-| [`specs/diagnostics/README.md`](specs/diagnostics/README.md)                                                                             | Diagnostic domains and code catalogs                   |
-
-## Development Notes
-
-- `@prodivix/ui` styles are authored with SCSS.
-- Application-level styling uses Tailwind CSS 4 conventions.
-- Prefer package-local aliases such as `@/...` where they are configured.
-- Code-owned capabilities connect through the Code Authoring Environment; all domains contribute to and query the revision-bound Workspace Semantic Index instead of scanning one another's private state.
-- Avoid tests coupled to DOM hierarchy, internal classes, snapshots, or implementation details. Prefer user-visible behavior, public APIs, stable state results, and semantic outcomes.
-- Use Git-indexed discovery commands such as `git ls-files`, `git diff --name-only`, and `git grep` when scanning repository files.
-
-## Contributing
-
-This alpha project implements the current target architecture directly and treats active canonical contracts as the sole production baseline. Before a large change, read the relevant product phase, architecture decision, and implementation plan.
-
-Useful starting points:
-
-- [`AGENTS.md`](AGENTS.md) for shared repository architecture and development rules
-- [`CLAUDE.md`](CLAUDE.md) for Claude Code-specific repository notes
-- [`apps/docs/community/contributing.md`](apps/docs/community/contributing.md) for contribution guidance
-- [`specs/decisions/README.md`](specs/decisions/README.md) for architecture decision navigation
+- [`docs/architecture.md`](docs/architecture.md) — End-to-end architecture diagrams, subsystem design, dependency DAG, and invariants
+- [`AGENTS.md`](AGENTS.md) — Shared cross-agent rules and architecture invariants
+- [`CLAUDE.md`](CLAUDE.md) — Claude Code repository workflow notes
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — Contribution notes
 
 ## License
 
